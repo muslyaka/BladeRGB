@@ -8,7 +8,9 @@ from types import SimpleNamespace
 def main():
     os.environ["QT_QPA_PLATFORM"] = "offscreen"
     os.environ["QT_QUICK_CONTROLS_STYLE"] = "Basic"
-    from PySide6.QtCore import QObject, QUrl, QTimer, qInstallMessageHandler
+    from PySide6.QtCore import QObject, QUrl, QTimer, qInstallMessageHandler, QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    import json
     from PySide6.QtQml import QQmlApplicationEngine, QQmlPropertyMap
     from PySide6.QtWidgets import QApplication
     from app.sequences import Library
@@ -35,6 +37,23 @@ def main():
         controller.insert(key, value)
     with tempfile.TemporaryDirectory() as folder:
         shows = Library(owner, Path(folder) / "test.json")
+        shows.startup()
+        assert shows.active() == ["Запуск клавиатуры"]
+        shows.player.stop()
+        shows.startup()
+        assert not shows.active()
+
+        captured = []
+        shows.recorded.connect(captured.append)
+        shows.record(True, "#33ccff", 0)
+        for kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+            event = QKeyEvent(kind, Qt.Key.Key_W, Qt.KeyboardModifier.NoModifier,
+                              17, 87, 0, "w")
+            app.sendEvent(owner, event)
+        shows.record(False, "", 0)
+        notes = json.loads(captured[0])
+        assert len(notes) == 1 and notes[0]["keys"] == ["W"]
+        assert notes[0]["at"] == 0 and notes[0]["length"] >= 170
         engine = QQmlApplicationEngine()
         engine.rootContext().setContextProperty("controller", controller)
         engine.rootContext().setContextProperty("shows", shows)

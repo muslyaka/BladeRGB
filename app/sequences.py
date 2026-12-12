@@ -22,6 +22,7 @@ class Library(QObject):
         self.pending = True
         self.capture = False
         self.last_names = []
+        self.shortcut_error = None
         self.failure = ""
         try:
             self.items = validate(json.loads(path.read_text(encoding="utf-8"))) if path.exists() else factory()
@@ -44,6 +45,10 @@ class Library(QObject):
                     self.player.play(a["name"], Sequence(a))
 
     def poll(self):
+        error = self.owner._hotkeys.error
+        if error and error != self.shortcut_error:
+            self.owner.toast.emit("Горячие клавиши", error)
+        self.shortcut_error = error
         names = self.player.names()
         if names != self.last_names:
             self.last_names = names

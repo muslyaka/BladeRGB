@@ -90,11 +90,22 @@ Item {
         row=i
         pos=0
         doc=i>=0 ? copy(library[i]) : fresh()
+        if (i===-2) {
+            let d=JSON.parse(shows.templates())[0]
+            d.start=false
+            d.name="Заставка"
+            doc=d
+        }
         history=[]; future=[]; dirty=false
     }
     function save(asCopy) {
         let list=copy(library), d=copy(doc)
-        if (asCopy) { d.name+=" (копия)"; d.hot=0; d.start=false }
+        if (asCopy) {
+            let original=d.name, n=1
+            do { d.name=original+" (копия "+(n++)+")" }
+            while (list.some(a=>a.name===d.name))
+            d.hot=0; d.start=false
+        }
         if (d.start) list.forEach(a=>a.start=false)
         let index=asCopy || row<0 ? list.length : row
         list[index]=d
@@ -232,8 +243,9 @@ Item {
                         delegate: Rectangle {
                             required property int index
                             required property var modelData
+                            id: card
                             width: ListView.view.width
-                            height: 89
+                            height: 105
                             radius: 13
                             property color tint: modelData.steps[0].color
                             gradient: Gradient {
@@ -247,6 +259,19 @@ Item {
                                 anchors.fill: parent
                                 anchors.margins: 10
                                 Text { text: modelData.name; font.pixelSize: 12; font.bold: true; color: Theme.text; elide: Text.ElideRight; Layout.fillWidth: true }
+                                Row {
+                                    spacing: 3
+                                    Repeater {
+                                        model: Math.min(12, modelData.steps.length)
+                                        delegate: Rectangle {
+                                            required property int index
+                                            height: 4
+                                            radius: 2
+                                            width: Math.min(50, 112 / Math.min(12, card.modelData.steps.length))
+                                            color: card.modelData.steps[index].color
+                                        }
+                                    }
+                                }
                                 Caption { text: root.seconds(root.duration(modelData)) + (modelData.start ? "    •    Автостарт" : modelData.loop ? "    •    Цикл" : "") }
                                 RowLayout {
                                     Caption { Layout.fillWidth: true; text: modelData.hot ? root.shortcuts[modelData.hot] : "Воспроизвести"; color: Theme.textSecondary }
@@ -255,6 +280,7 @@ Item {
                             }
                         }
                     }
+                    AppButton { text: "+ Шаблон запуска"; compact: true; Layout.fillWidth: true; onClicked: root.open(-2) }
                     Caption { text: "Переключатель запускает сохранённую версию на клавиатуре."; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                     AppButton { text: "Удалить"; danger: true; compact: true; Layout.fillWidth: true; enabled: root.row>=0 && !root.recording; onClicked: remove.open() }
                 }
