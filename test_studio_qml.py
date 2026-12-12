@@ -66,7 +66,8 @@ ApplicationWindow {
     width: 1080
     height: 700
     visible: true
-    BladeLogo { objectName: "brand" }
+    BladeLogo { id: brand }
+    readonly property color ink: brand.ink
     ShowStudio { id: studio; anchors.fill: parent }
     Component.onCompleted: Qt.callLater(function() {
         studio.loadRow(0)
@@ -90,7 +91,7 @@ ApplicationWindow {
     })
 }''', url)
         assert engine.rootObjects(), "Studio failed to load"
-        logo = engine.rootObjects()[0].findChild(QObject, "brand")
+        logo = engine.rootObjects()[0]
         initial = logo.property("ink")
         controller.insert("logoRgbw", True)
         samples = []
