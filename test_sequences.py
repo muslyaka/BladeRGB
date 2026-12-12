@@ -38,6 +38,47 @@ class SequenceTests(unittest.TestCase):
             save(path/"animations.json", [])
             self.assertIsNone(read_intro(path))
 
+    def test_live_handoff(self):
+        from boot_intro import boot_renderer, play
+        from boot_guard import mark_played, take_frame
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            scene = dict(effect="Static", palette=["#ff0000","#00ff00"],
+                         params={"brightness": 0.5},
+                         paint={"colors": {"W": "#0000ff"}},
+                         layers=[dict(type="Static", mask="WASD", color=[0,200,0])])
+            (path / "settings.json").write_text(json.dumps({"last_state":scene}))
+            renderer = boot_renderer(path)
+            frame = renderer.render_frame(12, desktop=False)
+            self.assertEqual(frame["ESC"], (128,0,0))
+            self.assertEqual(frame["W"], (0,0,128))
+            self.assertEqual(frame["A"], (0,100,0))
+            device = Mock()
+            current = lambda t: {"W": (int(t*10), 0, 0)}
+            last = play(device, Sequence(factory()[0]), current,
+                        iter([0, 0, 0.01, 5, 5.01, 6]).__next__, lambda t: None,
+                        waiting=iter([False,True]).__next__, deadline=10)
+            self.assertEqual(last["W"], (60,0,0))
+            with patch("boot_guard.boot_id", return_value=25):
+                mark_played(path,last)
+                renderer.resume_frame(take_frame(path))
+                self.assertIsNone(take_frame(path))
+            self.assertEqual(renderer.render_frame(renderer._transition_started, desktop=False)["W"],last["W"])
+
+    def test_desktop_frame_loop(self):
+        from engine.renderer import Renderer
+        from unittest.mock import Mock
+        device = Mock()
+        renderer = Renderer(device)
+        def receive(frame):
+            if renderer.frame_counter >= 1:
+                renderer._stop.set()
+        device.send_colors.side_effect = receive
+        renderer._loop()
+        self.assertIsNone(renderer.last_error)
+        self.assertEqual(renderer.frame_counter, 2)
+
     def test_startup(self):
         seq = Sequence(validate(factory())[0])
         base = {"ESC": (240, 120, 60)}

@@ -5,7 +5,7 @@ from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer
 from PySide6.QtWidgets import QFileDialog
 
 from blade.device import BladeDevice
-from boot_guard import DeviceLease, DeviceBusy, consume
+from boot_guard import DeviceLease, DeviceBusy, take_frame, request_desktop
 from blade.layout import KEY_GEOMETRY, KEY_OFFSETS, GROUPS
 from engine.colors import hex_to_rgb, rgb_to_hex
 from engine.effects import EFFECTS
@@ -236,8 +236,12 @@ class BladeController(QObject):
             self._last_error=f"{type(exc).__name__}: {exc}"; self.stateChanged.emit()
 
     def _start_intro(self):
-        if self.library.pending and consume(CONFIG_DIR):
-            self.library.pending = False
+        if self.library.pending:
+            frame = take_frame(CONFIG_DIR)
+            if frame is not None:
+                self.library.pending = False
+                if frame:
+                    self.renderer.resume_frame(frame)
         self.library.startup()
 
     @Slot()
@@ -247,6 +251,7 @@ class BladeController(QObject):
         try:
             self._lease.acquire()
         except DeviceBusy as exc:
+            request_desktop(CONFIG_DIR)
             self._boot_attempts += 1
             if self._boot_attempts < 280:
                 QTimer.singleShot(250, self.autoConnect)

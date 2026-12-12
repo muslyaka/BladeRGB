@@ -1,5 +1,7 @@
 """Coordinate the optional boot player and the desktop app across Windows sessions."""
 import os
+import json
+import time
 
 
 class DeviceBusy(RuntimeError):
@@ -36,15 +38,41 @@ def boot_id():
     return psutil.boot_time()
 
 
-def mark_played(folder):
-    (folder / "intro.played").write_text(str(boot_id()), encoding="ascii")
+def request_desktop(folder):
+    try:
+        (folder / "intro.request.tmp").touch()
+    except OSError:
+        pass
+
+
+def desktop_waiting(folder):
+    try:
+        return abs(time.time() - (folder / "intro.request.tmp").stat().st_mtime) < 3
+    except OSError:
+        return False
+
+
+def mark_played(folder, frame=None):
+    path = folder / "intro.played"
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps([boot_id(), frame or {}]), encoding="ascii")
+    tmp.replace(path)
+
+
+def take_frame(folder):
+    path = folder / "intro.played"
+    try:
+        data = json.loads(path.read_text(encoding="ascii"))
+        path.unlink()
+        stamp, frame = data if isinstance(data, list) else (data, {})
+        if abs(float(stamp) - boot_id()) < 5 and isinstance(frame, dict):
+            return {k: tuple(v) for k, v in frame.items()
+                    if isinstance(v, list) and len(v) == 3 and
+                    all(isinstance(x, (float, int)) and 0 <= x <= 255 for x in v)}
+    except (OSError, TypeError, ValueError):
+        pass
+    return None
 
 
 def consume(folder):
-    path = folder / "intro.played"
-    try:
-        stamp = float(path.read_text(encoding="ascii"))
-        path.unlink()
-        return abs(stamp - boot_id()) < 5
-    except (OSError, ValueError):
-        return False
+    return take_frame(folder) is not None

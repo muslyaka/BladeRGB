@@ -41,6 +41,7 @@ class Renderer:
         self._palette_cycle_states = {}
         self.reactive = ReactiveInput()
         self.audio = SystemAudioMeter()
+        self._last_audio_sync = 0.0
         self.animator = Animator()
         self.player = Player()
         self.on_ready = None
@@ -268,54 +269,68 @@ class Renderer:
         else:
             top={k:color for k in KEY_OFFSETS}; blend_keys=set(keys)
         return self._blend_map(colors,top,blend_keys,opacity,'Normal')
+
+    def resume_frame(self, frame):
+        """Avoid fading from the desktop renderer's initial black framebuffer."""
+        with self._lock:
+            self._previous_colors = None
+            self.last_colors = dict(frame)
+            self._transition_from = dict(frame) if self.transition_duration > 0 else None
+            self._transition_started = time.perf_counter()
+
+    def render_frame(self, start, *, desktop=True):
+        """Compose one frame without starting a device or input thread."""
+        with self._lock:
+            p=dict(self.params); palette=list(self.palette); effect=self.effect; reactive_enabled=self.reactive_enabled; reactive_color=self.reactive_color; reactive_mode=self.reactive_mode; audio_enabled=self.audio_enabled; audio_mode=self.audio_mode; overlay_enabled=self.overlay_enabled; overlay_keys=set(self.overlay_keys); overlay_color=self.overlay_color; overlay_key_colors={k:tuple(v) for k,v in self.overlay_key_colors.items()}; layers=[Layer.from_dict(x.to_dict()) for x in self.layers]; prev=self._previous_colors; change_time=self._last_effect_change; transition_from=self._transition_from; transition_started=self._transition_started; transition_duration=self.transition_duration
+        anim=self.animator.sample(start)
+        if anim is not None:
+            p['speed']=anim['speed']; p['scale']=anim['scale']; p['brightness']=anim['brightness']; p['angle']=anim['angle']; palette=list(anim['palette'])
+        palette=self._palette_with_delay(
+            palette,
+            start,
+            p.get('palette_delay', 0.0),
+            p.get('palette_transition', 0.6),
+            key='main',
+        )
+        if desktop and start-self._last_audio_sync>1.0:
+            need_audio=audio_enabled or any((x.enabled and x.type=='Audio' for x in layers)); self.audio.start() if need_audio else self.audio.stop(); self._last_audio_sync=start
+        audio_levels=self.audio.levels(); colors=effect.render(start,palette,p)
+        if prev is not None:
+            alpha=min(1,(start-change_time)/0.38); colors={k:mix(prev.get(k,(0,0,0)),colors.get(k,(0,0,0)),alpha) for k in colors}
+            if alpha>=1:
+                with self._lock: self._previous_colors=None
+        for layer in layers:
+            if not layer.enabled or layer.opacity<=0: continue
+            rendered,keys=self._render_custom_layer(layer,start,p,audio_levels)
+            if rendered is None: continue
+            colors=self._blend_map(colors,rendered,keys,layer.opacity,layer.blend_mode)
+        if audio_enabled: colors=self._quick_audio_overlay(colors,audio_levels,palette,p['audio_gain'],audio_mode)
+        if overlay_enabled: colors=self._quick_overlay(colors,overlay_key_colors,overlay_keys,overlay_color,p['overlay_opacity'])
+        # Global brightness controls the steady scene. Reactive feedback is composited afterwards.
+        br=max(0,min(1,p['brightness'])); final={k:tuple((clamp255(v*br) for v in c)) for k,c in colors.items()}
+        if reactive_enabled:
+            final=self.reactive.apply(final,start,color=reactive_color,strength=p['reactive_strength'],decay=p['reactive_decay'],radius_speed=p['reactive_speed'],mode=reactive_mode,hold=self.reactive_hold)
+            final={k:tuple((clamp255(v) for v in c)) for k,c in final.items()}
+        if transition_from is not None and transition_duration>0:
+            alpha=min(1.0,(start-transition_started)/transition_duration); final={k:tuple((clamp255(v) for v in mix(transition_from.get(k,(0,0,0)),final.get(k,(0,0,0)),alpha))) for k in final}
+            if alpha>=1.0:
+                with self._lock: self._transition_from=None
+        final = self.player.render(final, start)
+        return final
+
     def _loop(self):
-        last_stat=time.perf_counter(); stat_frames=0; last_audio_sync=0.0
+        last_stat=time.perf_counter(); stat_frames=0; self._last_audio_sync=0.0
         try:
             while not self._stop.is_set():
                 start=time.perf_counter()
-                with self._lock:
-                    p=dict(self.params); palette=list(self.palette); effect=self.effect; reactive_enabled=self.reactive_enabled; reactive_color=self.reactive_color; reactive_mode=self.reactive_mode; audio_enabled=self.audio_enabled; audio_mode=self.audio_mode; overlay_enabled=self.overlay_enabled; overlay_keys=set(self.overlay_keys); overlay_color=self.overlay_color; overlay_key_colors={k:tuple(v) for k,v in self.overlay_key_colors.items()}; layers=[Layer.from_dict(x.to_dict()) for x in self.layers]; prev=self._previous_colors; change_time=self._last_effect_change; transition_from=self._transition_from; transition_started=self._transition_started; transition_duration=self.transition_duration
-                anim=self.animator.sample(start)
-                if anim is not None:
-                    p['speed']=anim['speed']; p['scale']=anim['scale']; p['brightness']=anim['brightness']; p['angle']=anim['angle']; palette=list(anim['palette'])
-                palette=self._palette_with_delay(
-                    palette,
-                    start,
-                    p.get('palette_delay', 0.0),
-                    p.get('palette_transition', 0.6),
-                    key='main',
-                )
-                if start-last_audio_sync>1.0:
-                    need_audio=audio_enabled or any((x.enabled and x.type=='Audio' for x in layers)); self.audio.start() if need_audio else self.audio.stop(); last_audio_sync=start
-                audio_levels=self.audio.levels(); colors=effect.render(start,palette,p)
-                if prev is not None:
-                    alpha=min(1,(start-change_time)/0.38); colors={k:mix(prev.get(k,(0,0,0)),colors.get(k,(0,0,0)),alpha) for k in colors}
-                    if alpha>=1:
-                        with self._lock: self._previous_colors=None
-                for layer in layers:
-                    if not layer.enabled or layer.opacity<=0: continue
-                    rendered,keys=self._render_custom_layer(layer,start,p,audio_levels)
-                    if rendered is None: continue
-                    colors=self._blend_map(colors,rendered,keys,layer.opacity,layer.blend_mode)
-                if audio_enabled: colors=self._quick_audio_overlay(colors,audio_levels,palette,p['audio_gain'],audio_mode)
-                if overlay_enabled: colors=self._quick_overlay(colors,overlay_key_colors,overlay_keys,overlay_color,p['overlay_opacity'])
-                # Global brightness controls the steady scene. Reactive feedback is composited afterwards.
-                br=max(0,min(1,p['brightness'])); final={k:tuple((clamp255(v*br) for v in c)) for k,c in colors.items()}
-                if reactive_enabled:
-                    final=self.reactive.apply(final,start,color=reactive_color,strength=p['reactive_strength'],decay=p['reactive_decay'],radius_speed=p['reactive_speed'],mode=reactive_mode,hold=self.reactive_hold)
-                    final={k:tuple((clamp255(v) for v in c)) for k,c in final.items()}
-                if transition_from is not None and transition_duration>0:
-                    alpha=min(1.0,(start-transition_started)/transition_duration); final={k:tuple((clamp255(v) for v in mix(transition_from.get(k,(0,0,0)),final.get(k,(0,0,0)),alpha))) for k in final}
-                    if alpha>=1.0:
-                        with self._lock: self._transition_from=None
-                final = self.player.render(final, start)
+                final = self.render_frame(start)
                 self.device.send_colors(final)
                 with self._lock:
                     self.last_colors=final; self.last_error=None; self.frame_counter+=1
                 stat_frames+=1; now=time.perf_counter()
                 if now-last_stat>=1:
                     self.actual_fps=stat_frames/(now-last_stat); stat_frames=0; last_stat=now
-                target=1/max(10,min(60,p['fps'])); spent=time.perf_counter()-start
+                target=1/max(10,min(60,self.params['fps'])); spent=time.perf_counter()-start
                 if spent<target: self._stop.wait(target-spent)
         except Exception as e:
             self.last_error=f'{type(e).__name__}: {e}'
