@@ -2,6 +2,9 @@ import QtQuick
 
 Item {
     id: root
+    property var displayFrame: controller.frameColors
+    property var sequenceKeys: []
+    signal picked(string name)
     property bool interactive: false
     property string tool: "Select"
     property string paintColor: "#C77DFF"
@@ -97,7 +100,7 @@ Item {
                             4,
                             Math.min(8, height * 0.16)
                         )
-                        color: controller.frameColors[keyName] || Theme.panelAlt
+                        color: root.displayFrame[keyName] || Theme.panelAlt
                         border.width: selected ? 2 : 1
                         border.color: selected
                             ? Theme.accentLight
@@ -114,7 +117,7 @@ Item {
                         }
 
                         Rectangle {
-                            visible: painted
+                            visible: painted && root.tool !== "Sequence"
                             width: 4
                             height: 4
                             radius: 2
@@ -135,6 +138,17 @@ Item {
                             font.weight: Font.Medium
                         }
 
+                        Text {
+                            property int ordinal: root.sequenceKeys.indexOf(keyName)
+                            visible: ordinal >= 0 && root.sequenceKeys.length <= 24
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: 2
+                            text: ordinal + 1
+                            color: Theme.accentLight
+                            font.pixelSize: 8
+                            font.bold: true
+                        }
                         MouseArea {
                             anchors.fill: parent
                             enabled: root.interactive
@@ -146,7 +160,9 @@ Item {
                                     : Qt.PointingHandCursor
 
                             onClicked: {
-                                if (root.tool === "Brush") {
+                                if (root.tool === "Sequence") {
+                                    root.picked(keyName)
+                                } else if (root.tool === "Brush") {
                                     controller.paintKey(
                                         keyName,
                                         root.paintColor

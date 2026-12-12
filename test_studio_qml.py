@@ -1,0 +1,67 @@
+"""Optional offscreen smoke test. No keyboard or real user settings required."""
+import os
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+
+def main():
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    os.environ["QT_QUICK_CONTROLS_STYLE"] = "Basic"
+    from PySide6.QtCore import QObject, QUrl, QTimer, qInstallMessageHandler
+    from PySide6.QtQml import QQmlApplicationEngine, QQmlPropertyMap
+    from PySide6.QtWidgets import QApplication
+    from app.sequences import Library
+    from blade.layout import KEY_GEOMETRY
+    from engine.sequences import Player
+
+    app = QApplication([])
+    warnings = []
+
+    def report(level, context, message):
+        print(message)
+        if "file:" in message:
+            warnings.append(message)
+
+    qInstallMessageHandler(report)
+    owner = QObject()
+    owner.renderer = SimpleNamespace(player=Player())
+    owner._hotkeys = SimpleNamespace(enabled=False)
+    controller = QQmlPropertyMap()
+    for key, value in dict(theme="dark", accentColor="#41cdbe", paintedColors={},
+                           frameColors={}, keyboardLayout=[
+                               dict(name=n,x=x,y=y,w=w,h=h)
+                               for n,(x,y,w,h) in KEY_GEOMETRY.items()]).items():
+        controller.insert(key, value)
+    with tempfile.TemporaryDirectory() as folder:
+        shows = Library(owner, Path(folder) / "test.json")
+        engine = QQmlApplicationEngine()
+        engine.rootContext().setContextProperty("controller", controller)
+        engine.rootContext().setContextProperty("shows", shows)
+        url = QUrl.fromLocalFile(str(Path(__file__).resolve().parent / "qml" / "Test.qml"))
+        engine.loadData(b'''import QtQuick
+import QtQuick.Controls
+import "pages"
+ApplicationWindow {
+    width: 1080
+    height: 700
+    visible: true
+    ShowStudio { id: studio; anchors.fill: parent }
+    Component.onCompleted: {
+        studio.add(false)
+        studio.pick("W")
+        studio.pick("A")
+        studio.undo(false)
+        studio.loadRow(0)
+        studio.play()
+    }
+}''', url)
+        assert engine.rootObjects(), "Studio failed to load"
+        QTimer.singleShot(350, app.quit)
+        app.exec()
+        assert shows.preview and shows.preview.duration == 5000
+        assert not warnings, warnings[:3]
+
+
+if __name__ == "__main__":
+    main()

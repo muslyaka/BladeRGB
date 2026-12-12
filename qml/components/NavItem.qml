@@ -4,6 +4,7 @@ Button {
     id: root
     property bool selected: false
     property string glyph: "•"
+    implicitWidth: contentItem.implicitWidth + 15
     implicitHeight: 44
     background: Rectangle {
         radius: 12
@@ -20,18 +21,17 @@ Button {
                 radius: 6
                 color: Theme.accentSoft
             }
-            width: 3
-            height: 20
-            radius: 2
-            color: Theme.accent
-            anchors.left: parent.left
-            anchors.leftMargin: 5
-            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 28
+            height: 2
+            radius: 1
+            color: Theme.accentLight
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
         }
     }
     contentItem: Row {
         spacing: 10
-        leftPadding: 12
+        leftPadding: 8
         Text { width: 20; text: root.glyph; color: root.selected ? Theme.accentLight : Theme.textSubtle; font.pixelSize: 14; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignHCenter }
         Text { text: root.text; color: root.selected ? Theme.text : Theme.textMuted; font.pixelSize: 12; font.weight: root.selected ? Font.DemiBold : Font.Normal; anchors.verticalCenter: parent.verticalCenter }
     }

@@ -104,6 +104,7 @@ def main():
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("controller", controller)
 
+    engine.rootContext().setContextProperty("shows", controller.library)
     qml_file = BUNDLE_DIR / "qml" / "Main.qml"
     engine.load(QUrl.fromLocalFile(str(qml_file)))
     if not engine.rootObjects():

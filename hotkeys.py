@@ -23,6 +23,7 @@ class GlobalHotkeys:
     def __init__(self, dispatch):
         self.dispatch = dispatch
         self.enabled = True
+        self.custom = {}
         self.error = None
         self._thread = None
         self._thread_id = None
@@ -76,7 +77,7 @@ class GlobalHotkeys:
             self.registered = {}
             failed = []
 
-            for hotkey_id, (label, mods, vk, action) in DEFAULT_HOTKEYS.items():
+            for hotkey_id, (label, mods, vk, action) in {**DEFAULT_HOTKEYS, **self.custom}.items():
                 ok = bool(user32.RegisterHotKey(None, hotkey_id, mods, vk))
                 if ok:
                     self.registered[hotkey_id] = (label, action)

@@ -14,6 +14,7 @@ from engine.effect_config import (
 from engine.layers import Layer, BLEND_MODES, MASK_NAMES
 from engine.renderer import Renderer, BUILTIN_PRESETS
 from app.settings import SettingsStore
+from app.sequences import Library
 from app.profiles import ProfileStore
 from app_profiles import AppProfileBindings
 from platform_win import get_foreground_exe, is_autostart_enabled, set_autostart
@@ -93,6 +94,8 @@ class BladeController(QObject):
         self.hotkeyAction.connect(self.handleHotkey)
         self.hotkeyReceived.connect(self.handleHotkey)
         self._hotkeys = GlobalHotkeys(self._hotkey_dispatch)
+        self.library = Library(self, CONFIG_DIR / "animations.json")
+        self.renderer.on_ready = self.library.startup
         self._hotkeys.enabled = bool(self.settings.get("hotkeys_enabled", True))
         if self._hotkeys.enabled:
             self._hotkeys.start()
@@ -219,6 +222,7 @@ class BladeController(QObject):
     def accentColor(self): return str(self.settings.get("accent_color", "#7772C9"))
 
     def _tick(self):
+        self.library.poll()
         try:
             snapshot=self.renderer.snapshot(); next_frame={key:rgb_to_hex(color) for key,color in snapshot.items()}
             if next_frame != self._frame:
@@ -247,7 +251,7 @@ class BladeController(QObject):
     def startEngine(self, silent=False):
         try:
             if not self.device.connected: self.device.connect()
-            self.device.enable_manual_mode(); self.renderer.start(); self._last_error=""
+            self.renderer.start(); self._last_error=""
         except Exception as exc:
             self._last_error=f"{type(exc).__name__}: {exc}"
             if not silent: self.toast.emit("Ошибка подсветки", self._last_error)
@@ -501,7 +505,9 @@ class BladeController(QObject):
     def _hotkey_dispatch(self, action): self.hotkeyAction.emit(str(action))
     @Slot(str)
     def handleHotkey(self, action):
-        if action=="toggle_rgb": self.toggleEngine()
+        if action.startswith("seq:"):
+            self.library.toggle(action[4:])
+        elif action=="toggle_rgb": self.toggleEngine()
         elif action=="blackout": self.blackout()
         elif action in {"previous_profile","next_profile"}:
             names=self.profile_store.names()

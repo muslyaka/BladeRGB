@@ -38,66 +38,36 @@ ApplicationWindow {
         }
     }
 
-    RowLayout {
+    ColumnLayout {
         anchors.fill: parent
         spacing: 0
-
         Rectangle {
-            Layout.preferredWidth: 204
-            Layout.fillHeight: true
+            Layout.fillWidth: true
+            Layout.preferredHeight: 70
             color: Theme.sidebar
-            Rectangle { width: 1; color: Theme.border; anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: parent.right }
-
-            ColumnLayout {
+            Rectangle { height: 1; width: parent.width; anchors.bottom: parent.bottom; color: Theme.border }
+            RowLayout {
                 anchors.fill: parent
-                anchors.margins: 14
-                spacing: 5
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 5
-                    Layout.rightMargin: 5
-                    Layout.topMargin: 5
-                    Layout.bottomMargin: 21
-                    spacing: 10
-                    Rectangle {
-                        width: 36; height: 36; radius: 10; color: Theme.accent
-                        Text { anchors.centerIn: parent; text: "B"; color: "white"; font.pixelSize: 16; font.weight: Font.DemiBold }
-                    }
-                    Column {
-                        spacing: 1
-                        Text { text: "BladeRGB"; color: Theme.text; font.pixelSize: 15; font.weight: Font.DemiBold }
-                        Text { text: "ARDOR BLADE"; color: Theme.textSubtle; font.pixelSize: 8; font.weight: Font.Medium }
-                    }
+                anchors.leftMargin: 22
+                anchors.rightMargin: 22
+                spacing: 6
+                Row {
+                    Layout.rightMargin: 16
+                    Text { text: "〃"; color: Theme.accentLight; font.bold: true; font.pixelSize: 23 }
+                    Text { text: "Blade"; color: Theme.text; font.pixelSize: 21; font.bold: true }
+                    Text { text: "RGB"; color: Theme.accentLight; font.pixelSize: 21; font.bold: true }
                 }
-
-                NavItem { Layout.fillWidth: true; text: "Обзор"; glyph: "○"; selected: win.page === "dashboard"; onClicked: win.page = "dashboard" }
-                NavItem { Layout.fillWidth: true; text: "Покраска"; glyph: "✦"; selected: win.page === "studio"; onClicked: win.page = "studio" }
-                NavItem { Layout.fillWidth: true; text: "Слои"; glyph: "≡"; selected: win.page === "layers"; onClicked: win.page = "layers" }
-                NavItem { Layout.fillWidth: true; text: "Анимация"; glyph: "◇"; selected: win.page === "animator"; onClicked: win.page = "animator" }
-                NavItem { Layout.fillWidth: true; text: "Профили"; glyph: "◎"; selected: win.page === "profiles"; onClicked: win.page = "profiles" }
-                NavItem { Layout.fillWidth: true; text: "Настройки"; glyph: "⚙"; selected: win.page === "settings"; onClicked: win.page = "settings" }
-                Item { Layout.fillHeight: true }
-
-                Rectangle {
-                    Layout.fillWidth: true
-                    height: 58
-                    radius: 11
-                    color: Theme.panelAlt
-                    border.width: 1
-                    border.color: Theme.border
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        spacing: 8
-                        Rectangle { width: 7; height: 7; radius: 4; color: controller.connected ? Theme.success : Theme.textSubtle }
-                        Column {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Text { text: "ARDOR BLADE"; color: Theme.text; font.pixelSize: 10; font.weight: Font.DemiBold }
-                            Text { text: controller.statusText; color: Theme.textMuted; font.pixelSize: 8; font.weight: Font.Medium }
-                        }
-                        Text { text: controller.running ? controller.actualFps.toFixed(0) : "—"; color: Theme.accentLight; font.pixelSize: 10; font.weight: Font.DemiBold }
-                    }
+                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Обзор"; glyph: "○"; selected: win.page === "dashboard"; onClicked: win.page = "dashboard" }
+                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Покраска"; glyph: "✦"; selected: win.page === "studio"; onClicked: win.page = "studio" }
+                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Слои"; glyph: "≡"; selected: win.page === "layers"; onClicked: win.page = "layers" }
+                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Анимация"; glyph: "◇"; selected: win.page === "animator"; onClicked: win.page = "animator" }
+                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Профили"; glyph: "◎"; selected: win.page === "profiles"; onClicked: win.page = "profiles" }
+                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Настройки"; glyph: "⚙"; selected: win.page === "settings"; onClicked: win.page = "settings" }
+                Rectangle { Layout.leftMargin: 12; width: 7; height: 7; radius: 4; color: controller.running ? Theme.success : Theme.textSubtle }
+                Column {
+                    visible: win.width > 1160
+                    Text { text: "ARDOR BLADE"; color: Theme.text; font.pixelSize: 10; font.bold: true }
+                    Text { text: controller.statusText + (controller.running ? "  ·  " + controller.actualFps.toFixed(0) + " FPS" : ""); color: Theme.textMuted; font.pixelSize: 9 }
                 }
             }
         }
@@ -106,6 +76,18 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Loader {
+                id: editor
+                anchors.fill: parent
+                anchors.margins: 18
+                visible: win.page === "animator"
+                active: false
+                onVisibleChanged: if (visible) active = true
+                sourceComponent: animator
+            }
+            Loader {
+                id: pages
+                visible: win.page !== "animator"
+                active: visible
                 anchors.fill: parent
                 anchors.leftMargin: 28
                 anchors.rightMargin: 28
@@ -114,14 +96,14 @@ ApplicationWindow {
                 onLoaded: reveal.restart()
                 NumberAnimation {
                     id: reveal
-                    target: parent
+                    target: pages
                     property: "opacity"
                     from: 0.55
                     to: 1
                     duration: 175
                     easing.type: Easing.OutCubic
                 }
-                sourceComponent: win.page === "dashboard" ? dashboard : win.page === "studio" ? studio : win.page === "layers" ? layers : win.page === "animator" ? animator : win.page === "profiles" ? profiles : settings
+                sourceComponent: win.page === "dashboard" ? dashboard : win.page === "studio" ? studio : win.page === "layers" ? layers : win.page === "profiles" ? profiles : settings
             }
         }
     }
@@ -129,7 +111,7 @@ ApplicationWindow {
     Component { id: dashboard; Dashboard {} }
     Component { id: studio; Studio {} }
     Component { id: layers; Layers {} }
-    Component { id: animator; Animator {} }
+    Component { id: animator; ShowStudio {} }
     Component { id: profiles; Profiles {} }
     Component { id: settings; Settings {} }
 

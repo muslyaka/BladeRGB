@@ -5,6 +5,7 @@ import time
 from blade.layout import KEY_OFFSETS, NORMALIZED_CENTERS
 from .audio import SystemAudioMeter
 from .animator import Animator
+from .sequences import Player
 from .colors import mix, multiply, clamp255, blend_pixel, hex_to_rgb
 from .effects import EFFECTS
 from .layers import Layer
@@ -41,6 +42,8 @@ class Renderer:
         self.reactive = ReactiveInput()
         self.audio = SystemAudioMeter()
         self.animator = Animator()
+        self.player = Player()
+        self.on_ready = None
         self.transition_duration = 0.65
         self._transition_from = None
         self._transition_started = 0.0
@@ -132,11 +135,12 @@ class Renderer:
         if self.running: return
         if not self.device.connected: self.device.connect()
         self.device.enable_manual_mode(); self.reactive.start(); self.sync_audio_state(); self._stop.clear(); self.running=True
+        if self.on_ready: self.on_ready()
         self._thread=threading.Thread(target=self._loop,name='BladeRGB-Renderer',daemon=True); self._thread.start()
     def stop(self):
         self._stop.set()
         if self._thread and self._thread.is_alive(): self._thread.join(timeout=2)
-        self._thread=None; self.running=False; self.audio.stop(); self.reactive.stop()
+        self._thread=None; self.running=False; self.audio.stop(); self.reactive.stop(); self.player.stop()
     def blackout(self):
         if not self.device.connected: self.device.connect()
         self.device.enable_manual_mode(); self.device.blackout()
@@ -304,6 +308,7 @@ class Renderer:
                     alpha=min(1.0,(start-transition_started)/transition_duration); final={k:tuple((clamp255(v) for v in mix(transition_from.get(k,(0,0,0)),final.get(k,(0,0,0)),alpha))) for k in final}
                     if alpha>=1.0:
                         with self._lock: self._transition_from=None
+                final = self.player.render(final, start)
                 self.device.send_colors(final)
                 with self._lock:
                     self.last_colors=final; self.last_error=None; self.frame_counter+=1
