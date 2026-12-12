@@ -52,12 +52,7 @@ ApplicationWindow {
                 anchors.leftMargin: 22
                 anchors.rightMargin: 22
                 spacing: 6
-                Row {
-                    Layout.rightMargin: 16
-                    Text { text: "〃"; color: Theme.accentLight; font.bold: true; font.pixelSize: 23 }
-                    Text { text: "Blade"; color: Theme.text; font.pixelSize: 21; font.bold: true }
-                    Text { text: "RGB"; color: Theme.accentLight; font.pixelSize: 21; font.bold: true }
-                }
+                BladeLogo { Layout.rightMargin: 16 }
                 NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Обзор"; glyph: "○"; selected: win.page === "dashboard"; onClicked: win.page = "dashboard" }
                 NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Покраска"; glyph: "✦"; selected: win.page === "studio"; onClicked: win.page = "studio" }
                 NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Слои"; glyph: "≡"; selected: win.page === "layers"; onClicked: win.page = "layers" }

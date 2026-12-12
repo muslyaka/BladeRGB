@@ -30,7 +30,7 @@ def main():
     owner.renderer = SimpleNamespace(player=Player())
     owner._hotkeys = SimpleNamespace(enabled=False)
     controller = QQmlPropertyMap()
-    for key, value in dict(theme="dark", accentColor="#41cdbe", paintedColors={},
+    for key, value in dict(theme="dark", logoRgbw=False, accentColor="#41cdbe", paintedColors={},
                            frameColors={}, keyboardLayout=[
                                dict(name=n,x=x,y=y,w=w,h=h)
                                for n,(x,y,w,h) in KEY_GEOMETRY.items()]).items():
@@ -61,10 +61,12 @@ def main():
         engine.loadData(b'''import QtQuick
 import QtQuick.Controls
 import "pages"
+import "components"
 ApplicationWindow {
     width: 1080
     height: 700
     visible: true
+    BladeLogo { objectName: "brand" }
     ShowStudio { id: studio; anchors.fill: parent }
     Component.onCompleted: Qt.callLater(function() {
         studio.loadRow(0)
@@ -88,8 +90,17 @@ ApplicationWindow {
     })
 }''', url)
         assert engine.rootObjects(), "Studio failed to load"
+        logo = engine.rootObjects()[0].findChild(QObject, "brand")
+        initial = logo.property("ink")
+        controller.insert("logoRgbw", True)
+        samples = []
+        QTimer.singleShot(90, lambda: samples.append(logo.property("ink")))
+        QTimer.singleShot(290, lambda: samples.append(logo.property("ink")))
         QTimer.singleShot(350, app.quit)
         app.exec()
+        assert len(samples) == 2 and samples[0] != samples[1]
+        controller.insert("logoRgbw", False)
+        assert logo.property("ink") == initial
         assert shows.preview and shows.preview.duration == 5000
         assert not warnings, warnings[:3]
 

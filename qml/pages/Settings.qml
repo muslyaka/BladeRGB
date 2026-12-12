@@ -30,7 +30,7 @@ Flickable {
 
             Panel {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 265
+                Layout.preferredHeight: 300
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 16
@@ -54,13 +54,22 @@ Flickable {
                         RGBWPicker { id: accentPicker; onColorEdited: function(hex) { controller.setAccentColor(hex) } }
                     }
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Акцент применяется к кнопкам, переключателям, ползункам и активным пунктам меню сразу."; color: Theme.textMuted; font.pixelSize: 9; lineHeight: 1.35 }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text { Layout.fillWidth: true; text: "RGBW-подсветка логотипа"; color: Theme.text; font.pixelSize: 12 }
+                        CalmSwitch {
+                            Accessible.name: "RGBW-подсветка логотипа"
+                            checked: controller.logoRgbw
+                            onToggled: controller.setLogoRgbw(checked)
+                        }
+                    }
                     Item { Layout.fillHeight: true }
                 }
             }
 
             Panel {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 265
+                Layout.preferredHeight: 300
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 16

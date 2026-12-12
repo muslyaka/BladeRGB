@@ -521,6 +521,15 @@ class BladeController(QObject):
         value = str(value).lower()
         if value not in {"dark", "light"}: return
         self.settings.set("theme", value); self.stateChanged.emit()
+    @Property(bool, notify=stateChanged)
+    def logoRgbw(self):
+        return bool(self.settings.get("logo_rgbw", False))
+
+    @Slot(bool)
+    def setLogoRgbw(self, value):
+        self.settings.set("logo_rgbw", bool(value))
+        self.stateChanged.emit()
+
     @Slot(str)
     def setAccentColor(self, value):
         try: color = rgb_to_hex(hex_to_rgb(str(value)))
