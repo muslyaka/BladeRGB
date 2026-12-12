@@ -5,6 +5,7 @@ from PySide6.QtCore import QObject, Property, Signal, Slot, QTimer
 from PySide6.QtWidgets import QFileDialog
 
 from blade.device import BladeDevice
+from boot_guard import DeviceLease, DeviceBusy, consume
 from blade.layout import KEY_GEOMETRY, KEY_OFFSETS, GROUPS
 from engine.colors import hex_to_rgb, rgb_to_hex
 from engine.effects import EFFECTS
@@ -77,6 +78,8 @@ class BladeController(QObject):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._lease = DeviceLease(CONFIG_DIR)
+        self._boot_attempts = 0
         self.device = BladeDevice()
         self.renderer = Renderer(self.device)
         self.settings = SettingsStore(CONFIG_DIR / "settings.json")
@@ -95,7 +98,7 @@ class BladeController(QObject):
         self.hotkeyReceived.connect(self.handleHotkey)
         self._hotkeys = GlobalHotkeys(self._hotkey_dispatch)
         self.library = Library(self, CONFIG_DIR / "animations.json")
-        self.renderer.on_ready = self.library.startup
+        self.renderer.on_ready = self._start_intro
         self._hotkeys.enabled = bool(self.settings.get("hotkeys_enabled", True))
         if self._hotkeys.enabled:
             self._hotkeys.start()
@@ -232,14 +235,33 @@ class BladeController(QObject):
         except Exception as exc:
             self._last_error=f"{type(exc).__name__}: {exc}"; self.stateChanged.emit()
 
+    def _start_intro(self):
+        if self.library.pending and consume(CONFIG_DIR):
+            self.library.pending = False
+        self.library.startup()
+
     @Slot()
     def autoConnect(self):
-        self.connectDevice(silent=True)
-        if self.device.connected: self.startEngine(silent=True)
+        if self.renderer.running:
+            return
+        try:
+            self._lease.acquire()
+        except DeviceBusy as exc:
+            self._boot_attempts += 1
+            if self._boot_attempts < 280:
+                QTimer.singleShot(250, self.autoConnect)
+            else:
+                self._last_error = str(exc)
+            return
+        self.startEngine(silent=True)
+        if not self.device.connected and self._boot_attempts<70:
+            self._boot_attempts+=1
+            QTimer.singleShot(500,self.autoConnect)
     @Slot()
     @Slot(bool)
     def connectDevice(self, silent=False):
         try:
+            self._lease.acquire()
             self.device.connect(); self.device.enable_manual_mode(); self._last_error=""
             if not silent: self.toast.emit("Клавиатура подключена", "ARDOR BLADE готова к управлению подсветкой.")
         except Exception as exc:
@@ -250,6 +272,7 @@ class BladeController(QObject):
     @Slot(bool)
     def startEngine(self, silent=False):
         try:
+            self._lease.acquire()
             if not self.device.connected: self.device.connect()
             self.renderer.start(); self._last_error=""
         except Exception as exc:
@@ -262,7 +285,9 @@ class BladeController(QObject):
     def toggleEngine(self): self.stopEngine() if self.renderer.running else self.startEngine()
     @Slot()
     def blackout(self):
-        try: self.renderer.blackout()
+        try:
+            self._lease.acquire()
+            self.renderer.blackout()
         except Exception as exc:
             self._last_error=f"{type(exc).__name__}: {exc}"; self.toast.emit("Ошибка отключения подсветки", self._last_error)
         self.stateChanged.emit()
@@ -528,3 +553,4 @@ class BladeController(QObject):
         except Exception: pass
         try: self.device.close()
         except Exception: pass
+        self._lease.release()

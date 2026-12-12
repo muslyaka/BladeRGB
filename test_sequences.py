@@ -8,6 +8,36 @@ from engine.sequences import Player, Sequence, factory, validate, save, step
 
 
 class SequenceTests(unittest.TestCase):
+    def test_repeated_keys(self):
+        d = factory()[1]
+        d["steps"] = [step("WAW", 0, 100, "#ff0000", 100, attack=0, fade=0)]
+        seq = Sequence(d)
+        self.assertEqual(seq.duration, 300)
+        self.assertEqual([list(seq.draw({}, t)) for t in (20,120,220)], [["W"],["A"],["W"]])
+        d["steps"][0]["order"] = 0
+        self.assertEqual(len(Sequence(d).clips[0][0]), 2)
+
+    def test_boot_handoff(self):
+        from boot_intro import read_intro, play
+        from boot_guard import consume, mark_played
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            device = Mock()
+            base = {"ESC": (10,20,30)}
+            play(device, read_intro(path), base, iter([0,0,0.01,5]).__next__, lambda t: None)
+            self.assertEqual(device.send_colors.call_count, 2)
+            device.send_colors.assert_called_with(base)
+            with patch("boot_guard.boot_id",return_value=111):
+                mark_played(path)
+                self.assertTrue(consume(path))
+                self.assertFalse(consume(path))
+                mark_played(path)
+            with patch("boot_guard.boot_id",return_value=222):
+                self.assertFalse(consume(path))
+            save(path/"animations.json", [])
+            self.assertIsNone(read_intro(path))
+
     def test_startup(self):
         seq = Sequence(validate(factory())[0])
         base = {"ESC": (240, 120, 60)}

@@ -65,12 +65,35 @@ Item {
         else d.steps[pos][k]=v
         edit(d,pos)
     }
-    function pick(k) {
+    function pick(k,removeLast) {
         let keys=currentStep.keys.slice()
-        let i=keys.indexOf(k)
-        if (i<0) keys.push(k)
-        else keys.splice(i,1)
+        let i=keys.lastIndexOf(k)
+        if (removeLast || (!currentStep.order && i>=0)) {
+            if (i<0) return
+            keys.splice(i,1)
+        } else keys.push(k)
         field("keys",keys,false)
+    }
+    function removeOccurrence(i) {
+        let keys=currentStep.keys.slice()
+        keys.splice(i,1)
+        field("keys",keys,false)
+    }
+    function moveStep(from,to) {
+        if (from===to || to<0 || to>=doc.steps.length || recording) return
+        let d=copy(doc), lo=Math.min(from,to), hi=Math.max(from,to)
+        let slots=d.steps.map(c=>c.at)
+        let gaps=[], sequential=true
+        for (let i=lo;i<hi;i++) {
+            gaps[i]=slots[i+1]-endOf(d.steps[i])
+            if (gaps[i]<0) sequential=false
+        }
+        d.steps.splice(to,0,d.steps.splice(from,1)[0])
+        // Preserve pauses in a chain. Overlapping clips keep the original time slots.
+        for (let i=lo;i<=hi;i++)
+            d.steps[i].at=sequential && i>lo ? endOf(d.steps[i-1])+gaps[i-1] : slots[i]
+        edit(d,to)
+        strip.positionViewAtIndex(to,ListView.Contain)
     }
     function add(duplicate) {
         let d=copy(doc), at=duration(d)-d.tail
@@ -309,7 +332,7 @@ Item {
                         sequenceKeys.forEach(k=>keys[k]=true)
                         return keys
                     }
-                    onPicked: function(name) { root.pick(name) }
+                    onPicked: function(name,removeLast) { root.pick(name,removeLast) }
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -359,11 +382,22 @@ Item {
                 }
                 RowLayout {
                     Heading { text: "Шаги · " + root.doc.steps.length; Layout.fillWidth: true }
+                    AppButton { text: "←"; compact: true; enabled: root.pos>0 && !root.recording; onClicked: root.moveStep(root.pos,root.pos-1) }
+                    AppButton { text: "→"; compact: true; enabled: root.pos+1<root.doc.steps.length && !root.recording; onClicked: root.moveStep(root.pos,root.pos+1) }
                     AppButton { text: "Дублировать"; compact: true; onClicked: root.add(true) }
                     AppButton { text: "+ Шаг"; compact: true; onClicked: root.add(false) }
                 }
                 ListView {
                     id: strip
+                    property int destination: -1
+                    interactive: false
+                    WheelHandler {
+                        onWheel: function(event) {
+                            let delta=event.angleDelta.y || event.angleDelta.x
+                            strip.contentX=Math.max(0,Math.min(strip.contentWidth-strip.width,strip.contentX-delta))
+                            event.accepted=true
+                        }
+                    }
                     Layout.fillWidth: true
                     Layout.preferredHeight: 108
                     orientation: ListView.Horizontal
@@ -379,7 +413,9 @@ Item {
                         height: 94
                         radius: 13
                         color: root.pos===index ? Theme.accentSoft : Theme.panelAlt
-                        border.color: root.pos===index ? c.color : Theme.borderStrong
+                        border.color: strip.destination===index ? Theme.accentLight : root.pos===index ? c.color : Theme.borderStrong
+                        border.width: strip.destination===index ? 3 : 1
+                        opacity: grip.dragging ? 0.65 : 1
                         Column {
                             anchors.fill: parent
                             anchors.margins: 11
@@ -392,7 +428,43 @@ Item {
                                 Caption { text: root.seconds(c.at)+" → "+root.seconds(root.endOf(c)) }
                             }
                         }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.stop(); root.pos=index } }
+                        MouseArea {
+                            id: grip
+                            anchors.fill: parent
+                            enabled: !root.recording
+                            cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            property real origin: 0
+                            property bool dragging: false
+                            function locate() {
+                                let x=mapToItem(strip.contentItem,mouseX,0).x
+                                strip.destination=Math.max(0,Math.min(strip.count-1,Math.floor(x/160)))
+                            }
+                            onPressed: { origin=mouseX; root.stop(); root.pos=index }
+                            onPositionChanged: if (pressed && (dragging || Math.abs(mouseX-origin)>6)) {
+                                dragging=true
+                                locate()
+                            }
+                            Timer {
+                                interval: 30
+                                repeat: true
+                                running: grip.dragging
+                                onTriggered: {
+                                    let x=grip.mapToItem(strip,grip.mouseX,0).x
+                                    let delta=x<24 ? -12 : x>strip.width-24 ? 12 : 0
+                                    if (delta) {
+                                        strip.contentX=Math.max(0,Math.min(strip.contentWidth-strip.width,strip.contentX+delta))
+                                        grip.locate()
+                                    }
+                                }
+                            }
+                            onCanceled: { dragging=false; strip.destination=-1 }
+                            onReleased: {
+                                let dst=strip.destination
+                                dragging=false
+                                strip.destination=-1
+                                if (dst>=0) root.moveStep(index,dst)
+                            }
+                        }
                     }
                 }
             }
@@ -416,6 +488,30 @@ Item {
                             Caption { text: "Клавиш: "+root.currentStep.keys.length; Layout.fillWidth: true }
                             AppButton { text: "Все"; compact: true; onClicked: root.field("keys",controller.keyboardLayout.map(k=>k.name),false) }
                             AppButton { text: "Сброс"; compact: true; onClicked: root.field("keys",[],false) }
+                        }
+                        Caption {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            text: root.currentStep.order ? "ЛКМ добавляет повтор, ПКМ убирает последний. Нажмите на номер, чтобы убрать конкретный шаг клавиши." : "Нажмите на клавишу для выбора или отмены."
+                        }
+                        ListView {
+                            id: occurrences
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 42
+                            visible: root.currentStep.order!==0 && count>0
+                            orientation: ListView.Horizontal
+                            spacing: 4
+                            clip: true
+                            model: root.currentStep.keys
+                            ScrollBar.horizontal: ScrollBar {}
+                            onCountChanged: Qt.callLater(function() { occurrences.positionViewAtEnd() })
+                            delegate: AppButton {
+                                required property string modelData
+                                required property int index
+                                compact: true
+                                text: (index+1)+" · "+modelData+" ×"
+                                onClicked: root.removeOccurrence(index)
+                            }
                         }
                         CalmComboBox { Layout.fillWidth: true; model: root.effects; currentIndex: root.currentStep.effect; onActivated: root.field("effect",currentIndex,false) }
                         CalmComboBox { Layout.fillWidth: true; model: root.directions; currentIndex: root.currentStep.order; onActivated: root.field("order",currentIndex,false) }

@@ -47,10 +47,12 @@ class Sequence:
         self.duration = 0
         self.clips = []
         for item in data["steps"]:
-            keys = list(dict.fromkeys(item["keys"]))
+            keys = list(item["keys"])
             if not keys or any(k not in KEY_GEOMETRY for k in keys):
                 raise ValueError("Выберите клавиши для каждого шага")
             order = number(item["order"], 0, 3)
+            if not order:
+                keys = list(dict.fromkeys(keys))
             if order == 2:
                 keys.reverse()
             if order == 3:

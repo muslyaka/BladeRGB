@@ -4,7 +4,7 @@ Item {
     id: root
     property var displayFrame: controller.frameColors
     property var sequenceKeys: []
-    signal picked(string name)
+    signal picked(string name, bool removeLast)
     property bool interactive: false
     property string tool: "Select"
     property string paintColor: "#C77DFF"
@@ -139,7 +139,7 @@ Item {
                         }
 
                         Text {
-                            property int ordinal: root.sequenceKeys.indexOf(keyName)
+                            property int ordinal: root.sequenceKeys.lastIndexOf(keyName)
                             visible: ordinal >= 0 && root.sequenceKeys.length <= 24
                             anchors.right: parent.right
                             anchors.top: parent.top
@@ -151,6 +151,7 @@ Item {
                         }
                         MouseArea {
                             anchors.fill: parent
+                            acceptedButtons: root.tool === "Sequence" ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
                             enabled: root.interactive
                             hoverEnabled: true
                             cursorShape: root.tool === "Brush"
@@ -159,9 +160,9 @@ Item {
                                     ? Qt.ForbiddenCursor
                                     : Qt.PointingHandCursor
 
-                            onClicked: {
+                            onClicked: function(mouse) {
                                 if (root.tool === "Sequence") {
-                                    root.picked(keyName)
+                                    root.picked(keyName, mouse.button === Qt.RightButton)
                                 } else if (root.tool === "Brush") {
                                     controller.paintKey(
                                         keyName,
