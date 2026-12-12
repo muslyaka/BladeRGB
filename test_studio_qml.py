@@ -10,6 +10,9 @@ def main():
     os.environ["QT_QUICK_CONTROLS_STYLE"] = "Basic"
     from PySide6.QtCore import QObject, QUrl, QTimer, qInstallMessageHandler, QEvent, Qt
     from PySide6.QtGui import QKeyEvent
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+    from PySide6.QtQuick import QQuickItem
     import json
     from PySide6.QtQml import QQmlApplicationEngine, QQmlPropertyMap
     from PySide6.QtWidgets import QApplication
@@ -95,6 +98,25 @@ ApplicationWindow {
 }''', url)
         assert engine.rootObjects(), "Studio failed to load"
         logo = engine.rootObjects()[0]
+        controller.insert("theme", "light")
+        QTest.qWait(100)
+        tabs = [item for item in logo.findChildren(QQuickItem)
+                if item.metaObject().indexOfProperty("highlight") >= 0
+                and item.metaObject().indexOfProperty("selection") >= 0
+                and item.isVisible() and not item.property("selected")]
+        assert len(tabs) >= 2
+        def hover(tab):
+            center = tab.mapToScene(tab.boundingRect().center())
+            QTest.mouseMove(logo, QPoint(round(center.x()), round(center.y())))
+            QTest.qWait(75)
+        hover(tabs[0])
+        assert 0 < tabs[0].property("highlight") <= 0.56
+        hover(tabs[1])
+        QTest.qWait(200)
+        assert tabs[0].property("highlight") == 0
+        assert abs(tabs[1].property("highlight") - 0.55) < 0.01
+        controller.insert("theme", "dark")
+        QTest.qWait(50)
         initial = logo.property("ink")
         controller.insert("logoRgbw", True)
         samples = []
