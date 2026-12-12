@@ -4,7 +4,7 @@ import QtQuick.Controls
 Button {
     id: root
     property bool selected: false
-    property string glyph: "•"
+    required property string glyph
     hoverEnabled: true
     implicitWidth: contentItem.implicitWidth + 15
     implicitHeight: 44
@@ -52,14 +52,17 @@ Button {
     contentItem: Row {
         spacing: 10
         leftPadding: 8
-        Text {
+        Item {
             width: 20
-            text: root.glyph
-            color: root.selected || root.hovered ? Theme.accentLight : Theme.textSubtle
-            font.pixelSize: 14
+            height: 18
             anchors.verticalCenter: parent.verticalCenter
-            horizontalAlignment: Text.AlignHCenter
-            Behavior on color { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            LineIcon {
+                anchors.centerIn: parent
+                kind: root.glyph
+                active: root.hovered
+                ink: root.selected || root.hovered ? Theme.accentLight : Theme.textSubtle
+                Behavior on ink { ColorAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            }
         }
         Text {
             text: root.text

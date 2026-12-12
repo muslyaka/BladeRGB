@@ -19,10 +19,12 @@ ComboBox {
         }
         background: Rectangle { radius: 7; color: highlighted ? Theme.hover : "transparent" }
     }
-    indicator: Text {
-        text: "⌄"
-        color: Theme.textMuted
-        font.pixelSize: 14
+    indicator: LineIcon {
+        kind: "chevron"
+        ink: Theme.textMuted
+        width: 14; height: 14
+        rotation: root.popup.visible ? 180 : 0
+        Behavior on rotation { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         anchors.right: parent.right
         anchors.rightMargin: 11
         anchors.verticalCenter: parent.verticalCenter

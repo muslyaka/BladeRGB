@@ -179,19 +179,19 @@ Item {
                                 }
 
                                 AppButton {
-                                    text: "↑"
+                                    symbol: "arrow"; angle: -90; Accessible.name: "Поднять слой"
                                     compact: true
                                     onClicked: controller.moveLayer(modelData.id, -1)
                                 }
 
                                 AppButton {
-                                    text: "↓"
+                                    symbol: "arrow"; angle: 90; Accessible.name: "Опустить слой"
                                     compact: true
                                     onClicked: controller.moveLayer(modelData.id, 1)
                                 }
 
                                 AppButton {
-                                    text: "×"
+                                    symbol: "delete"; Accessible.name: "Удалить слой"
                                     danger: true
                                     compact: true
                                     onClicked: controller.removeLayer(modelData.id)

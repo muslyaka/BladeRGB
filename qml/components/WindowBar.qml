@@ -51,37 +51,11 @@ Rectangle {
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         contentItem: Item {
-            Rectangle {
-                visible: control.actionIndex===0
+            LineIcon {
                 anchors.centerIn: parent
-                width: 12; height: 1.5; radius: 1; color: control.ink
-            }
-            Item {
-                visible: control.actionIndex===1
-                anchors.centerIn: parent
-                width: 13; height: 13
-                Rectangle {
-                    visible: bar.maximized
-                    anchors.top: parent.top; anchors.right: parent.right
-                    width: 10; height: 10; radius: 2
-                    color: "transparent"; border.color: control.ink
-                }
-                Rectangle {
-                    anchors.left: parent.left; anchors.bottom: parent.bottom
-                    width: bar.maximized ? 10 : 12; height: width; radius: 2
-                    color: bar.maximized ? control.background.color : "transparent"
-                    border.color: control.ink
-                }
-            }
-            Repeater {
-                model: control.actionIndex===2 ? 2 : 0
-                Rectangle {
-                    required property int index
-                    anchors.centerIn: parent
-                    width: 15; height: 1.5; radius: 1
-                    rotation: index ? 45 : -45
-                    color: control.ink
-                }
+                width: 15; height: 15
+                ink: control.ink
+                kind: control.actionIndex===0 ? "minimize" : control.actionIndex===2 ? "close" : bar.maximized ? "restore" : "maximize"
             }
         }
     }
@@ -93,12 +67,12 @@ Rectangle {
         anchors.rightMargin: 10
         spacing: bar.width < 1160 ? 3 : 6
         BladeLogo { id: brand; Layout.rightMargin: 10 }
-        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Обзор"; glyph: "○"; selected: bar.page === "dashboard"; onClicked: bar.navigate("dashboard") }
-        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Покраска"; glyph: "✦"; selected: bar.page === "studio"; onClicked: bar.navigate("studio") }
-        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Слои"; glyph: "≡"; selected: bar.page === "layers"; onClicked: bar.navigate("layers") }
-        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Анимация"; glyph: "◇"; selected: bar.page === "animator"; onClicked: bar.navigate("animator") }
-        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Профили"; glyph: "◎"; selected: bar.page === "profiles"; onClicked: bar.navigate("profiles") }
-        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Настройки"; glyph: "⚙"; selected: bar.page === "settings"; onClicked: bar.navigate("settings") }
+        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Обзор"; glyph: "overview"; selected: bar.page === "dashboard"; onClicked: bar.navigate("dashboard") }
+        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Покраска"; glyph: "brush"; selected: bar.page === "studio"; onClicked: bar.navigate("studio") }
+        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Слои"; glyph: "layers"; selected: bar.page === "layers"; onClicked: bar.navigate("layers") }
+        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Анимация"; glyph: "motion"; selected: bar.page === "animator"; onClicked: bar.navigate("animator") }
+        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Профили"; glyph: "profiles"; selected: bar.page === "profiles"; onClicked: bar.navigate("profiles") }
+        NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Настройки"; glyph: "settings"; selected: bar.page === "settings"; onClicked: bar.navigate("settings") }
         Item { Layout.preferredWidth: bar.width>1200 ? 34 : 8 }
         Rectangle { width: 7; height: 7; radius: 4; color: controller.running ? Theme.success : Theme.textSubtle }
         Column {

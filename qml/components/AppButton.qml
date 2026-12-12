@@ -40,13 +40,38 @@ Button {
         Behavior on color { ColorAnimation { duration: 110 } }
     }
 
-    contentItem: Text {
-        text: root.text
-        color: root.danger ? Theme.danger : root.accent ? "#FFFFFF" : Theme.text
-        font.pixelSize: 11
-        font.weight: Font.DemiBold
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+    property string symbol: ""
+    property real angle: 0
+    property bool flipped: false
+    readonly property color foreground: danger ? Theme.danger : accent ? "#FFFFFF" : Theme.text
+    ToolTip.visible: hovered && symbol!=="" && text.length===0 && Accessible.name.length>0
+    ToolTip.text: Accessible.name
+    ToolTip.delay: 500
+    contentItem: Item {
+        implicitWidth: label.implicitWidth + (root.symbol ? (root.text ? 19 : 14) : 0)
+        implicitHeight: Math.max(14,label.implicitHeight)
+        Row {
+            anchors.centerIn: parent
+            spacing: 5
+            LineIcon {
+                visible: !!root.symbol
+                width: 14; height: 14
+                anchors.verticalCenter: parent.verticalCenter
+                ink: root.foreground
+                kind: root.symbol
+                rotation: root.angle
+                transform: Scale { origin.x: 7; xScale: root.flipped ? -1 : 1 }
+            }
+            Text {
+                id: label
+                visible: root.text.length>0
+                text: root.text
+                color: root.foreground
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+                width: Math.max(0, Math.min(implicitWidth,root.availableWidth-(root.symbol ? 19 : 0)))
+                elide: Text.ElideRight
+            }
+        }
     }
 }

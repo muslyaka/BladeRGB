@@ -255,7 +255,7 @@ Item {
                     spacing: 10
                     RowLayout {
                         Heading { text: "Библиотека"; Layout.fillWidth: true }
-                        AppButton { text: "+"; compact: true; onClicked: root.open(-1) }
+                        AppButton { symbol: "plus"; Accessible.name: "Новая анимация";  compact: true; onClicked: root.open(-1) }
                     }
                     ListView {
                         Layout.fillWidth: true
@@ -336,8 +336,8 @@ Item {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    AppButton { text: clock.running ? "Пауза" : "▶  Просмотр"; accent: true; enabled: !root.recording; compact: true; onClicked: root.play() }
-                    AppButton { text: "■"; compact: true; onClicked: root.stop() }
+                    AppButton { symbol: clock.running ? "pause" : "play"; text: clock.running ? "Пауза" : "Просмотр"; accent: true; enabled: !root.recording; compact: true; onClicked: root.play() }
+                    AppButton { symbol: "stop"; Accessible.name: "Остановить";  compact: true; onClicked: root.stop() }
                     Slider {
                         Layout.fillWidth: true
                         from: 0
@@ -347,8 +347,8 @@ Item {
                         onMoved: if (root.total) { root.cursor=Math.round(value); root.preview=shows.sample(root.cursor) }
                     }
                     Caption { text: root.seconds(root.cursor) }
-                    AppButton { text: "↶"; compact: true; enabled: root.history.length>0; onClicked: root.undo(false) }
-                    AppButton { text: "↷"; compact: true; enabled: root.future.length>0; onClicked: root.undo(true) }
+                    AppButton { symbol: "undo"; Accessible.name: "Отменить";  compact: true; enabled: root.history.length>0; onClicked: root.undo(false) }
+                    AppButton { symbol: "undo"; Accessible.name: "Повторить"; flipped: true; compact: true; enabled: root.future.length>0; onClicked: root.undo(true) }
                 }
                 Panel {
                     Layout.fillWidth: true
@@ -357,7 +357,8 @@ Item {
                         anchors.fill: parent
                         anchors.margins: 10
                         AppButton {
-                            text: root.recording ? "■ Стоп · Esc" : "● Запись"
+                            symbol: root.recording ? "stop" : "record"
+                            text: root.recording ? "Стоп · Esc" : "Запись"
                             danger: true
                             onClicked: {
                                 if (root.recording) root.finishRecording()
@@ -382,8 +383,8 @@ Item {
                 }
                 RowLayout {
                     Heading { text: "Шаги · " + root.doc.steps.length; Layout.fillWidth: true }
-                    AppButton { text: "←"; compact: true; enabled: root.pos>0 && !root.recording; onClicked: root.moveStep(root.pos,root.pos-1) }
-                    AppButton { text: "→"; compact: true; enabled: root.pos+1<root.doc.steps.length && !root.recording; onClicked: root.moveStep(root.pos,root.pos+1) }
+                    AppButton { symbol: "arrow"; Accessible.name: "Шаг влево"; angle: 180; compact: true; enabled: root.pos>0 && !root.recording; onClicked: root.moveStep(root.pos,root.pos-1) }
+                    AppButton { symbol: "arrow"; Accessible.name: "Шаг вправо";  compact: true; enabled: root.pos+1<root.doc.steps.length && !root.recording; onClicked: root.moveStep(root.pos,root.pos+1) }
                     AppButton { text: "Дублировать"; compact: true; onClicked: root.add(true) }
                     AppButton { text: "+ Шаг"; compact: true; onClicked: root.add(false) }
                 }
@@ -529,7 +530,7 @@ Item {
                             Item { Layout.fillWidth: true }
                             Rectangle {
                                 width: 38; height: 30; radius: 9; color: root.currentStep.color
-                                Text { anchors.centerIn: parent; text: "+"; color: "#171923"; font.bold: true }
+                                LineIcon { anchors.centerIn: parent; kind: "plus"; ink: "#171923" }
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: picker.openFor(root.currentStep.color) }
                             }
                         }

@@ -4,8 +4,8 @@ import os
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QTimer, QUrl, Qt
-from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QTimer, QUrl, Qt, QPointF
+from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPixmap, QPolygonF, QLinearGradient
 from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
@@ -29,13 +29,16 @@ def build_icon():
     painter = QPainter(pix)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor("#7772C9"))
-    painter.drawRoundedRect(4, 4, 56, 56, 17, 17)
-    painter.setBrush(QColor("#D7D4F2"))
-    painter.drawRoundedRect(18, 16, 28, 32, 7, 7)
-    painter.setBrush(QColor("#20222A"))
-    painter.drawRoundedRect(24, 21, 15, 8, 3, 3)
-    painter.drawRoundedRect(24, 34, 15, 8, 3, 3)
+    painter.setBrush(QColor("#161C2B"))
+    painter.drawRoundedRect(2, 2, 60, 60, 15, 15)
+    gradient = QLinearGradient(14, 14, 48, 50)
+    gradient.setColorAt(0, QColor("#41FFDC"))
+    gradient.setColorAt(0.55, QColor("#55BAFF"))
+    gradient.setColorAt(1, QColor("#B088FF"))
+    painter.setBrush(gradient)
+    for x in (9, 27):
+        painter.drawPolygon(QPolygonF([QPointF(x, 49), QPointF(x+16, 15),
+                                       QPointF(x+28, 15), QPointF(x+12, 49)]))
     painter.end()
     return QIcon(pix)
 
