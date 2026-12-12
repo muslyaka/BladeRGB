@@ -30,7 +30,7 @@ def main():
     owner.renderer = SimpleNamespace(player=Player())
     owner._hotkeys = SimpleNamespace(enabled=False)
     controller = QQmlPropertyMap()
-    for key, value in dict(theme="dark", logoRgbw=False, accentColor="#41cdbe", paintedColors={},
+    for key, value in dict(theme="dark", running=False, actualFps=0, statusText="READY", logoRgbw=False, accentColor="#41cdbe", paintedColors={},
                            frameColors={}, keyboardLayout=[
                                dict(name=n,x=x,y=y,w=w,h=h)
                                for n,(x,y,w,h) in KEY_GEOMETRY.items()]).items():
@@ -66,9 +66,12 @@ ApplicationWindow {
     width: 1080
     height: 700
     visible: true
-    BladeLogo { id: brand }
-    readonly property color ink: brand.ink
-    ShowStudio { id: studio; anchors.fill: parent }
+    id: win
+    flags: Qt.Window | Qt.FramelessWindowHint | Qt.WindowSystemMenuHint | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint
+    WindowBar { id: bar; host: win; width: parent.width; page: "animator" }
+    readonly property color ink: bar.logoInk
+    ShowStudio { id: studio; anchors.fill: parent; anchors.topMargin: 70 }
+    WindowEdges { anchors.fill: parent; host: win }
     Component.onCompleted: Qt.callLater(function() {
         studio.loadRow(0)
         studio.add(false)

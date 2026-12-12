@@ -6,6 +6,7 @@ import "pages"
 
 ApplicationWindow {
     id: win
+    flags: Qt.Window | Qt.FramelessWindowHint | Qt.WindowSystemMenuHint | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint
     visible: true
     width: 1360
     height: 840
@@ -42,30 +43,11 @@ ApplicationWindow {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
-        Rectangle {
+        WindowBar {
             Layout.fillWidth: true
-            Layout.preferredHeight: 70
-            color: Theme.sidebar
-            Rectangle { height: 1; width: parent.width; anchors.bottom: parent.bottom; color: Theme.border }
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 22
-                anchors.rightMargin: 22
-                spacing: 6
-                BladeLogo { Layout.rightMargin: 16 }
-                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Обзор"; glyph: "○"; selected: win.page === "dashboard"; onClicked: win.page = "dashboard" }
-                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Покраска"; glyph: "✦"; selected: win.page === "studio"; onClicked: win.page = "studio" }
-                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Слои"; glyph: "≡"; selected: win.page === "layers"; onClicked: win.page = "layers" }
-                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Анимация"; glyph: "◇"; selected: win.page === "animator"; onClicked: win.page = "animator" }
-                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Профили"; glyph: "◎"; selected: win.page === "profiles"; onClicked: win.page = "profiles" }
-                NavItem { Layout.fillWidth: true; Layout.minimumWidth: implicitWidth; text: "Настройки"; glyph: "⚙"; selected: win.page === "settings"; onClicked: win.page = "settings" }
-                Rectangle { Layout.leftMargin: 12; width: 7; height: 7; radius: 4; color: controller.running ? Theme.success : Theme.textSubtle }
-                Column {
-                    visible: win.width > 1160
-                    Text { text: "ARDOR BLADE"; color: Theme.text; font.pixelSize: 10; font.bold: true }
-                    Text { text: controller.statusText + (controller.running ? "  ·  " + controller.actualFps.toFixed(0) + " FPS" : ""); color: Theme.textMuted; font.pixelSize: 9 }
-                }
-            }
+            host: win
+            page: win.page
+            onNavigate: function(destination) { win.page = destination }
         }
 
         Item {
@@ -133,6 +115,8 @@ ApplicationWindow {
         Behavior on opacity { NumberAnimation { duration: 140 } }
         Timer { id: hideToast; interval: 3000; onTriggered: toast.opacity = 0 }
     }
+
+    WindowEdges { anchors.fill: parent; host: win }
 
     Connections {
         target: controller
