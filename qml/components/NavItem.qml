@@ -6,16 +6,26 @@ Button {
     property string glyph: "•"
     implicitHeight: 44
     background: Rectangle {
-        radius: 9
+        radius: 12
+        border.color: root.selected ? Theme.accent : "transparent"
+        Behavior on border.color { ColorAnimation { duration: 160 } }
+        Behavior on color { ColorAnimation { duration: 160 } }
         color: root.selected ? Theme.accentSoft : root.hovered ? Theme.hover : "transparent"
         Rectangle {
-            visible: root.selected
+            opacity: root.selected ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: 150 } }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -4
+                radius: 6
+                color: Theme.accentSoft
+            }
             width: 3
             height: 20
             radius: 2
             color: Theme.accent
             anchors.left: parent.left
-            anchors.leftMargin: 1
+            anchors.leftMargin: 5
             anchors.verticalCenter: parent.verticalCenter
         }
     }

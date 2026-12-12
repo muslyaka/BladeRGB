@@ -164,9 +164,10 @@ Flickable {
 
             Panel {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 275
+                Layout.preferredHeight: Math.max(322, reactionControls.implicitHeight + 32)
 
                 ColumnLayout {
+                    id: reactionControls
                     anchors.fill: parent
                     anchors.margins: 16
                     spacing: 9
@@ -186,6 +187,23 @@ Flickable {
                         CalmSwitch {
                             checked: controller.reactiveEnabled
                             onToggled: controller.setReactiveEnabled(checked)
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        enabled: controller.reactiveEnabled
+                        opacity: enabled ? 1 : 0.5
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Сохранять цвет при удержании"
+                            font.pixelSize: 12
+                            color: Theme.textSecondary
+                        }
+                        CalmSwitch {
+                            Accessible.name: "Сохранять цвет при удержании"
+                            checked: controller.reactiveHold
+                            onToggled: controller.setReactiveHold(checked)
                         }
                     }
 
@@ -238,7 +256,7 @@ Flickable {
                         from: 0
                         to: 1
                         stepSize: 0.01
-                        value: controller.params.reactive_strength || 0.9
+                        value: controller.params.reactive_strength ?? 0.9
                         onChanged: controller.setParam("reactive_strength", value)
                     }
 

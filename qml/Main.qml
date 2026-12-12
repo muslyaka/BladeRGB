@@ -24,7 +24,19 @@ ApplicationWindow {
         else controller.quitApp()
     }
 
-    Rectangle { anchors.fill: parent; color: Theme.background }
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.background
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.accentSoft }
+                GradientStop { position: 0.7; color: "transparent" }
+                GradientStop { position: 1; color: Theme.light ? "#087061ED" : "#187061ED" }
+            }
+        }
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -99,6 +111,16 @@ ApplicationWindow {
                 anchors.rightMargin: 28
                 anchors.topMargin: 24
                 anchors.bottomMargin: 24
+                onLoaded: reveal.restart()
+                NumberAnimation {
+                    id: reveal
+                    target: parent
+                    property: "opacity"
+                    from: 0.55
+                    to: 1
+                    duration: 175
+                    easing.type: Easing.OutCubic
+                }
                 sourceComponent: win.page === "dashboard" ? dashboard : win.page === "studio" ? studio : win.page === "layers" ? layers : win.page === "animator" ? animator : win.page === "profiles" ? profiles : settings
             }
         }

@@ -4,8 +4,18 @@ import QtQuick.Layouts
 
 Popup {
     id: root
-    width: 348
-    height: 438
+    parent: Overlay.overlay
+    anchors.centerIn: parent
+    margins: 12
+    width: Math.min(348, parent ? parent.width - 24 : 348)
+    height: Math.min(466, parent ? parent.height - 24 : 466)
+    enter: Transition {
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 140 }
+        NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: 170; easing.type: Easing.OutCubic }
+    }
+    exit: Transition {
+        NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 100 }
+    }
     modal: true
     focus: true
     padding: 16
@@ -130,8 +140,8 @@ Popup {
         Item {
             id: wheelBox
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 286
-            Layout.preferredHeight: 286
+            Layout.preferredWidth: Math.min(286, root.availableWidth, root.availableHeight - 130)
+            Layout.preferredHeight: Layout.preferredWidth
 
             Canvas {
                 id: wheel

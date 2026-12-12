@@ -5,6 +5,12 @@ import "../components"
 
 Flickable {
     id: root
+    // Updating the palette may rebuild its delegates during a drag.
+    RGBWPicker {
+        id: palettePicker
+        property int slotIndex: -1
+        onColorEdited: function(hex) { controller.setPaletteColor(slotIndex, hex) }
+    }
     contentWidth: width
     contentHeight: body.implicitHeight + 30
     clip: true
@@ -310,13 +316,9 @@ Flickable {
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: picker.openFor(modelData)
-                                }
-
-                                RGBWPicker {
-                                    id: picker
-                                    onColorEdited: function(hex) {
-                                        controller.setPaletteColor(index, hex)
+                                    onClicked: {
+                                        palettePicker.slotIndex = index
+                                        palettePicker.openFor(modelData)
                                     }
                                 }
                             }

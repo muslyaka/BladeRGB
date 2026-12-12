@@ -69,6 +69,8 @@ class ReactiveInput:
         self._thread = None
         self._stop = threading.Event()
         self._states = {}
+        self._held = set()
+        self._released = {}
 
         self.listener = None
         self.error = None
@@ -94,6 +96,18 @@ class ReactiveInput:
             self.total_events += 1
         return True
 
+    def press(self, name):
+        with self.lock:
+            if name not in self._held and self.inject(name):
+                self._held.add(name)
+                self._released.pop(name, None)
+
+    def release(self, name):
+        with self.lock:
+            if name in self._held:
+                self._held.remove(name)
+                self._released[name] = time.perf_counter()
+
     def _windows_loop(self):
         try:
             user32 = ctypes.windll.user32
@@ -104,15 +118,14 @@ class ReactiveInput:
             self.backend = "Windows GetAsyncKeyState"
             self.error = None
 
-            for vk in VK_MAP:
-                self._states[vk] = bool(get_async(vk) & 0x8000)
-
             while not self._stop.is_set():
                 for vk, key_name in VK_MAP.items():
                     down = bool(get_async(vk) & 0x8000)
                     old = self._states.get(vk, False)
                     if down and not old:
-                        self.inject(key_name)
+                        self.press(key_name)
+                    elif old and not down:
+                        self.release(key_name)
                     self._states[vk] = down
 
                 self._stop.wait(0.008)
@@ -136,7 +149,10 @@ class ReactiveInput:
     def _on_pynput_press(self, key):
         name = self._resolve_pynput(key)
         if name in NORMALIZED_CENTERS:
-            self.inject(name)
+            self.press(name)
+
+    def _on_pynput_release(self, key):
+        self.release(self._resolve_pynput(key))
 
     def start(self):
         if self.running:
@@ -157,7 +173,7 @@ class ReactiveInput:
         try:
             from pynput import keyboard
             self.backend = "pynput"
-            self.listener = keyboard.Listener(on_press=self._on_pynput_press)
+            self.listener = keyboard.Listener(on_press=self._on_pynput_press, on_release=self._on_pynput_release)
             self.listener.start()
         except Exception as e:
             self.error = f"{type(e).__name__}: {e}"
@@ -180,6 +196,10 @@ class ReactiveInput:
             self.listener = None
 
         self._states.clear()
+        with self.lock:
+            self.events.clear()
+            self._held.clear()
+            self._released.clear()
 
     def apply(
         self,
@@ -191,19 +211,21 @@ class ReactiveInput:
         radius_speed=0.75,
         width=0.105,
         mode="Ripple",
+        hold=False,
     ):
         with self.lock:
             snapshot = list(self.events)
+            held = self._held.copy() if hold else set()
+            released = self._released.copy() if hold else {}
 
         out = dict(colors)
-        alive = []
+        # Each layer has its own decay. The bounded queue evicts old presses.
 
         for source, ts in snapshot:
             age = now - ts
             if age < 0 or age > max(0.15, decay):
                 continue
 
-            alive.append((source, ts))
             sx, sy = NORMALIZED_CENTERS[source]
             fade = max(0.0, 1.0 - age / max(0.05, decay))
 
@@ -254,14 +276,13 @@ class ReactiveInput:
                         amt,
                     )
 
-        with self.lock:
-            alive_ids = {(k, ts) for k, ts in alive}
-            current = list(self.events)
-            kept = [
-                e for e in current
-                if e in alive_ids or e[1] > now
-            ]
-            self.events.clear()
-            self.events.extend(kept[-96:])
-
+        # Replace the source pixel so its press flash cannot double the fade.
+        # Keep ripple and glow propagation on the surrounding keys.
+        for key in held:
+            out[key] = mix(colors.get(key, (0, 0, 0)), color, strength)
+        for key, ts in released.items():
+            age = max(0.0, now - ts)
+            if age < decay:
+                out[key] = mix(colors.get(key, (0, 0, 0)), color,
+                               strength * (1.0 - age / decay))
         return out

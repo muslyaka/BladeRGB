@@ -26,6 +26,7 @@ class Renderer:
         self.palette = [(16, 0, 43), (60, 9, 108), (123, 44, 191), (199, 125, 255), (76, 201, 240)]
         self.params = dict(DEFAULT_PARAMS)
         self.reactive_enabled = True
+        self.reactive_hold = False
         self.reactive_color = (255, 255, 255)
         self.reactive_mode = 'Ripple'
         self.audio_enabled = False
@@ -297,7 +298,7 @@ class Renderer:
                 # Global brightness controls the steady scene. Reactive feedback is composited afterwards.
                 br=max(0,min(1,p['brightness'])); final={k:tuple((clamp255(v*br) for v in c)) for k,c in colors.items()}
                 if reactive_enabled:
-                    final=self.reactive.apply(final,start,color=reactive_color,strength=p['reactive_strength'],decay=p['reactive_decay'],radius_speed=p['reactive_speed'],mode=reactive_mode)
+                    final=self.reactive.apply(final,start,color=reactive_color,strength=p['reactive_strength'],decay=p['reactive_decay'],radius_speed=p['reactive_speed'],mode=reactive_mode,hold=self.reactive_hold)
                     final={k:tuple((clamp255(v) for v in c)) for k,c in final.items()}
                 if transition_from is not None and transition_duration>0:
                     alpha=min(1.0,(start-transition_started)/transition_duration); final={k:tuple((clamp255(v) for v in mix(transition_from.get(k,(0,0,0)),final.get(k,(0,0,0)),alpha))) for k in final}

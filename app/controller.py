@@ -178,6 +178,9 @@ class BladeController(QObject):
     @Property("QVariantMap", notify=stateChanged)
     def params(self): return self.renderer.get_params()
     @Property(bool, notify=stateChanged)
+    def reactiveHold(self): return self.renderer.reactive_hold
+
+    @Property(bool, notify=stateChanged)
     def reactiveEnabled(self): return bool(self.renderer.reactive_enabled)
     @Property(str, notify=stateChanged)
     def reactiveMode(self): return self.renderer.reactive_mode
@@ -320,6 +323,11 @@ class BladeController(QObject):
         self.renderer.overlay_keys=set(self.renderer.overlay_key_colors); self.renderer.overlay_enabled=True; self.stateChanged.emit()
 
     @Slot(bool)
+    def setReactiveHold(self, value):
+        self.renderer.reactive_hold = bool(value)
+        self.stateChanged.emit()
+
+    @Slot(bool)
     def setReactiveEnabled(self, value): self.renderer.reactive_enabled=bool(value); self.stateChanged.emit()
     @Slot(str)
     def setReactiveMode(self, mode):
@@ -388,7 +396,7 @@ class BladeController(QObject):
 
     def capture_state(self):
         return {"effect":self.renderer.effect_name,"palette":list(self._palette),"params":self.renderer.get_params(),
-                "reactive":{"enabled":self.renderer.reactive_enabled,"mode":self.renderer.reactive_mode,"color":rgb_to_hex(self.renderer.reactive_color)},
+                "reactive":{"hold":self.renderer.reactive_hold,"enabled":self.renderer.reactive_enabled,"mode":self.renderer.reactive_mode,"color":rgb_to_hex(self.renderer.reactive_color)},
                 "audio":{"enabled":self.renderer.audio_enabled,"mode":self.renderer.audio_mode},
                 "paint":{"enabled":self.renderer.overlay_enabled,"opacity":self.renderer.params.get("overlay_opacity",1.0),"colors":{k:rgb_to_hex(v) for k,v in self.renderer.overlay_key_colors.items()}},
                 "layers":[layer.to_dict() for layer in self.renderer.get_layers()],"animation":self.renderer.get_animation()}
@@ -402,6 +410,7 @@ class BladeController(QObject):
         self._palette=[rgb_to_hex(hex_to_rgb(x)) for x in palette[:PALETTE_SIZE]]; self.renderer.set_palette([hex_to_rgb(x) for x in self._palette])
         for key,value in data.get("params",{}).items(): self.renderer.set_param(key,value)
         reactive=data.get("reactive",{}); self.renderer.reactive_enabled=bool(reactive.get("enabled",True)); self.renderer.reactive_mode=reactive.get("mode","Ripple")
+        self.renderer.reactive_hold = bool(reactive.get("hold", False))
         try: self.renderer.reactive_color=hex_to_rgb(reactive.get("color","#ffffff"))
         except Exception: pass
         audio=data.get("audio",{}); self.renderer.audio_mode=audio.get("mode","Pulse"); self.renderer.set_audio_enabled(bool(audio.get("enabled",False)))
