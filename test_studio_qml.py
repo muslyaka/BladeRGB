@@ -66,7 +66,8 @@ ApplicationWindow {
     height: 700
     visible: true
     ShowStudio { id: studio; anchors.fill: parent }
-    Component.onCompleted: {
+    Component.onCompleted: Qt.callLater(function() {
+        studio.loadRow(0)
         studio.add(false)
         studio.pick("W")
         studio.pick("A")
@@ -79,12 +80,12 @@ ApplicationWindow {
         if (studio.currentStep.keys.join("") !== "WW") throw Error("wrong occurrence")
         studio.moveStep(5,4)
         if (studio.pos!==4 || studio.currentStep.at!==3000 || studio.doc.steps[5].at!==3700)
-            throw Error("bad move")
+            throw Error("bad move: "+[studio.pos,studio.currentStep.at,studio.doc.steps[5].at])
         studio.undo(false)
         if (studio.pos!==5 || studio.currentStep.at!==4000) throw Error("bad undo")
         studio.loadRow(0)
         studio.play()
-    }
+    })
 }''', url)
         assert engine.rootObjects(), "Studio failed to load"
         QTimer.singleShot(350, app.quit)

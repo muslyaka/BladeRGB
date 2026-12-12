@@ -141,6 +141,25 @@ def main():
         tray.hide()
         app.quit()
 
+    if not getattr(sys, "frozen", False):
+        request = DATA_DIR / "config" / f"update-{os.getpid()}.tmp"
+        request.unlink(missing_ok=True)
+
+        def check_for_update():
+            if not request.exists():
+                return
+            request.unlink(missing_ok=True)
+            if window.property("pendingAnimation"):
+                show_window()
+                controller.toast.emit("Обновление приостановлено", "Завершите запись и сохраните анимацию.")
+                return
+            quit_app()
+
+        update_timer = QTimer(app)
+        update_timer.setInterval(750)
+        update_timer.timeout.connect(check_for_update)
+        update_timer.start()
+
     show_action.triggered.connect(show_window)
     toggle_action.triggered.connect(controller.toggleEngine)
     blackout_action.triggered.connect(controller.blackout)

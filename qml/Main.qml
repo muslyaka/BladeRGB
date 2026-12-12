@@ -14,6 +14,7 @@ ApplicationWindow {
     title: "BladeRGB"
     color: Theme.background
 
+    readonly property bool pendingAnimation: !!editor.item && (editor.item.dirty || editor.item.recording)
     property string page: "dashboard"
     property string toastTitle: ""
     property string toastText: ""
