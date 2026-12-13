@@ -76,13 +76,15 @@ Item {
                             spacing: 20
                             MetricSlider {
                                 Layout.fillWidth: true
+                                Layout.preferredWidth: 3
                                 label: "Общая яркость"
                                 from: 0; to: 100; stepSize: 1; decimals: 0; suffix: " %"
                                 value: controller.params.brightness * 100
                                 onChanged: function(v) { controller.setParam("brightness", v/100) }
                             }
                             MetricSlider {
-                                Layout.preferredWidth: parent.width * 0.4
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 2
                                 label: "Лимит кадров"
                                 from: 10; to: 60; stepSize: 1; decimals: 0; suffix: " кад/с"
                                 value: controller.params.fps
