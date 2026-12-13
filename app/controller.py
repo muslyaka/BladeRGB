@@ -9,6 +9,7 @@ from boot_guard import DeviceLease, DeviceBusy, take_frame, request_desktop
 from blade.layout import KEY_GEOMETRY, KEY_OFFSETS, GROUPS
 from engine.colors import hex_to_rgb, rgb_to_hex
 from engine.effects import EFFECTS
+from engine.effect_config import DESCRIPTIONS, TIMED, controls, defaults
 from engine.effect_config import (
     EFFECT_PARAMETER_SCHEMA, EFFECT_PARAM_DEFAULTS, PALETTE_PRESETS, PALETTE_SIZE
 )
@@ -104,8 +105,9 @@ class BladeController(QObject):
         self._hotkeys.enabled = bool(self.settings.get("hotkeys_enabled", True))
         if self._hotkeys.enabled:
             self._hotkeys.start()
+        self._effect_memory = {}
         self._timer = QTimer(self)
-        self._timer.setInterval(50)
+        self._timer.setInterval(33)
         self._timer.timeout.connect(self._tick)
         self._timer.start()
         self._profile_timer = QTimer(self)
@@ -229,10 +231,15 @@ class BladeController(QObject):
     def _tick(self):
         self.library.poll()
         try:
-            snapshot=self.renderer.snapshot(); next_frame={key:rgb_to_hex(color) for key,color in snapshot.items()}
-            if next_frame != self._frame:
-                self._frame=next_frame; self.frameChanged.emit()
-            self.stateChanged.emit()
+            snapshot = self.renderer.snapshot()
+            if snapshot != getattr(self, "_last_snapshot", None):
+                self._last_snapshot = snapshot
+                self._frame = {key: rgb_to_hex(color) for key, color in snapshot.items()}
+                self.frameChanged.emit()
+            status = (self.running, self.connected, round(self.actualFps, 1), self.lastError)
+            if status != getattr(self, "_last_status", None):
+                self._last_status = status
+                self.stateChanged.emit()
             if self.renderer.animator.enabled: self.animatorChanged.emit()
         except Exception as exc:
             self._last_error=f"{type(exc).__name__}: {exc}"; self.stateChanged.emit()
@@ -299,9 +306,32 @@ class BladeController(QObject):
             self._last_error=f"{type(exc).__name__}: {exc}"; self.toast.emit("Ошибка отключения подсветки", self._last_error)
         self.stateChanged.emit()
 
+    @Property("QVariantList", constant=True)
+    def overviewEffects(self):
+        return [dict(value=name, label=EFFECT_LABELS.get(name,name), group=group,
+                     description=description, controls=controls(name))
+                for name,(group,description) in DESCRIPTIONS.items()]
+
+    def _remember_effect(self):
+        name = self.renderer.effect_name
+        params = self.renderer.get_params()
+        self._effect_memory[name] = {key:params[key] for key in defaults(name)}
+
+    def _load_effect(self, name, values):
+        params = defaults(name)
+        params.update(values)
+        if name in TIMED:
+            seconds = params["palette_transition"] / max(0.05, params.get("speed",1))
+            params.update(speed=1, palette_transition=max(0.1,min(8,seconds)))
+        self.renderer.set_effect(name)
+        self.renderer.update_params(**params)
+
     @Slot(str)
     def setEffect(self, name):
-        if name in EFFECTS: self.renderer.set_effect(name); self.stateChanged.emit()
+        if name in EFFECTS and name != self.renderer.effect_name:
+            self._remember_effect()
+            self._load_effect(name, self._effect_memory.get(name, {}))
+            self.stateChanged.emit()
     @Slot(str, float)
     def setParam(self, name, value): self.renderer.set_param(name, value); self.stateChanged.emit()
     @Property("QVariantMap", notify=savedPalettesChanged)
@@ -359,21 +389,19 @@ class BladeController(QObject):
 
     @Slot()
     def resetEffectParameters(self):
-        for item in EFFECT_PARAMETER_SCHEMA.get(self.renderer.effect_name, []):
-            key = item.get("key")
-            if key in EFFECT_PARAM_DEFAULTS:
-                self.renderer.set_param(key, EFFECT_PARAM_DEFAULTS[key])
+        self.renderer.update_params(**defaults(self.renderer.effect_name))
         self.stateChanged.emit()
     @Slot(str)
     def applyPreset(self, name):
         data=BUILTIN_PRESETS.get(name)
         if not data: return
         self.renderer.begin_transition(); effect=data.get("effect", "Aurora")
-        if effect in EFFECTS: self.renderer.set_effect(effect)
+        if effect in EFFECTS:
+            self._remember_effect()
+            self._load_effect(effect, data.get("params",{}))
         palette=list(data.get("palette", self._palette))
         if not palette: palette=["#ffffff"]
         self._palette=palette[:PALETTE_SIZE]; self.renderer.set_palette([hex_to_rgb(x) for x in self._palette])
-        for key,value in data.get("params",{}).items(): self.renderer.set_param(key,value)
         self.stateChanged.emit(); self.toast.emit("Сцена применена", PRESET_LABELS.get(name,name))
 
     @Slot(str, str)
@@ -466,7 +494,7 @@ class BladeController(QObject):
         if 0<=index<len(frames): frames.pop(index); cfg["keyframes"]=frames; self.renderer.set_animation(cfg); self.animatorChanged.emit()
 
     def capture_state(self):
-        return {"effect":self.renderer.effect_name,"palette":list(self._palette),"params":self.renderer.get_params(),
+        return {"effect_memory":dict(self._effect_memory),"effect":self.renderer.effect_name,"palette":list(self._palette),"params":self.renderer.get_params(),
                 "reactive":{"hold":self.renderer.reactive_hold,"enabled":self.renderer.reactive_enabled,"mode":self.renderer.reactive_mode,"color":rgb_to_hex(self.renderer.reactive_color)},
                 "audio":{"enabled":self.renderer.audio_enabled,"mode":self.renderer.audio_mode},
                 "paint":{"enabled":self.renderer.overlay_enabled,"opacity":self.renderer.params.get("overlay_opacity",1.0),"colors":{k:rgb_to_hex(v) for k,v in self.renderer.overlay_key_colors.items()}},
@@ -476,11 +504,12 @@ class BladeController(QObject):
         self.renderer.begin_transition(float(self.settings.get("transition_ms",650))/1000.0)
         effect=data.get("effect","Aurora")
         if str(effect).startswith("Screen"): effect="Static"
-        if effect in EFFECTS: self.renderer.set_effect(effect)
+        self._effect_memory = dict(data.get("effect_memory", {}))
+        if effect in EFFECTS:
+            self._load_effect(effect, data.get("params",{}))
         palette=list(data.get("palette",self._palette))
         if not palette: palette=["#ffffff"]
         self._palette=[rgb_to_hex(hex_to_rgb(x)) for x in palette[:PALETTE_SIZE]]; self.renderer.set_palette([hex_to_rgb(x) for x in self._palette])
-        for key,value in data.get("params",{}).items(): self.renderer.set_param(key,value)
         reactive=data.get("reactive",{}); self.renderer.reactive_enabled=bool(reactive.get("enabled",True)); self.renderer.reactive_mode=reactive.get("mode","Ripple")
         self.renderer.reactive_hold = bool(reactive.get("hold", False))
         try: self.renderer.reactive_color=hex_to_rgb(reactive.get("color","#ffffff"))

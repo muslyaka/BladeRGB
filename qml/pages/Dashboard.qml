@@ -3,609 +3,273 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../components"
 
-Flickable {
+Item {
     id: root
+    readonly property var catalog: controller.overviewEffects
+    readonly property string chosen: controller.effectName
+    readonly property var current: catalog.find(item => item.value === chosen) || catalog[0]
+    readonly property var family: catalog.filter(item => item.group === current.group)
+    onChosenChanged: if (scroll) scroll.contentY = 0
+
     PaletteEditor { id: editor }
-    readonly property bool singleWave: controller.effectName === "Color Sweep"
-    readonly property bool flowWave: controller.effectName === "Wave"
-    readonly property bool anyWave: singleWave || flowWave
-    // Updating the palette may rebuild its delegates during a drag.
     RGBWPicker {
-        id: palettePicker
-        property int slotIndex: -1
+        id: picker
+        property int slotIndex: 0
         onColorEdited: function(hex) { controller.setPaletteColor(slotIndex, hex) }
     }
-    contentWidth: width
-    contentHeight: body.implicitHeight + 30
-    clip: true
-    boundsBehavior: Flickable.StopAtBounds
 
-    readonly property bool wide: width >= 1080
-    readonly property real contentMaxWidth: 1480
-
-    function indexOfValue(items, value) {
-        for (var i = 0; i < items.length; ++i) {
-            if (items[i].value === value)
-                return i
-        }
-        return 0
+    component Heading: Text {
+        color: Theme.text
+        font.pixelSize: 16
+        font.weight: Font.DemiBold
     }
-
+    component Note: Text {
+        Layout.fillWidth: true
+        color: Theme.textSecondary
+        font.pixelSize: 11
+        wrapMode: Text.WordWrap
+        lineHeight: 1.18
+    }
     ColumnLayout {
-        id: body
-        width: Math.min(root.width, root.contentMaxWidth)
-        x: Math.max(0, (root.width - width) / 2)
-        spacing: 18
-
+        anchors.fill: parent
+        spacing: 14
         RowLayout {
             Layout.fillWidth: true
             spacing: 12
-
             PageHeader {
                 Layout.fillWidth: true
-                title: "Обзор подсветки"
-                subtitle: "Управление клавиатурой и эффектами в реальном времени"
+                title: "Обзор"
+                subtitle: "Подсветка клавиатуры"
             }
-
-            StatusPill {
-                online: controller.connected
-                label: controller.statusText
-            }
-
+            StatusPill { online: controller.connected; label: controller.statusText }
             AppButton {
                 accent: true
-                text: !controller.connected
-                    ? "Подключить"
-                    : controller.running
-                        ? "Остановить"
-                        : "Запустить"
-
-                onClicked: {
-                    if (!controller.connected)
-                        controller.connectDevice()
-                    else
-                        controller.toggleEngine()
-                }
+                text: !controller.connected ? "Подключить" : controller.running ? "Остановить" : "Запустить"
+                onClicked: controller.connected ? controller.toggleEngine() : controller.connectDevice()
             }
         }
-
-        GridLayout {
+        RowLayout {
             Layout.fillWidth: true
-            columns: root.wide ? 2 : 1
-            columnSpacing: 18
-            rowSpacing: 18
-
-            Panel {
+            Layout.fillHeight: true
+            spacing: 14
+            ColumnLayout {
+                Layout.fillHeight: true
                 Layout.fillWidth: true
-                Layout.minimumWidth: root.wide ? 650 : 0
-                Layout.preferredWidth: root.wide ? 900 : -1
-                Layout.preferredHeight: 372
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 18
-                    spacing: 12
-
-                    RowLayout {
-                        Layout.fillWidth: true
-
-                        Column {
-                            spacing: 3
-
+                spacing: 12
+                Panel {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 6
+                        RowLayout {
+                            Heading { text: root.current.label; Layout.fillWidth: true; elide: Text.ElideRight }
                             Text {
-                                text: "Клавиатура"
-                                color: Theme.text
-                                font.pixelSize: 14
-                                font.weight: Font.DemiBold
-                            }
-
-                            Text {
-                                text: "Живой предпросмотр текущего RGB-кадра"
-                                color: Theme.textMuted
-                                font.pixelSize: 9
+                                color: Theme.accentLight
+                                font.pixelSize: 12
+                                text: controller.running ? controller.actualFps.toFixed(1) + " кад/с" : "Остановлено"
                             }
                         }
-
-                        Item { Layout.fillWidth: true }
-
-                        Text {
-                            text: controller.actualFps.toFixed(1) + " кад/с"
-                            color: Theme.accentLight
-                            font.pixelSize: 10
-                            font.weight: Font.DemiBold
-                        }
-                    }
-
-                    KeyboardView {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-
-                        Text {
-                            text: "ARDOR GAMING BLADE"
-                            color: Theme.textSubtle
-                            font.pixelSize: 8
-                            font.weight: Font.DemiBold
-                        }
-
-                        Text {
-                            text: "0416:C345 · MI_02"
-                            color: Theme.textSubtle
-                            font.pixelSize: 8
-                        }
-
-                        Item { Layout.fillWidth: true }
-
-                        Text {
-                            text: "104 клавиши · поклавишная RGB"
-                            color: Theme.textSubtle
-                            font.pixelSize: 8
-                        }
-                    }
-                }
-            }
-
-            Panel {
-                Layout.fillWidth: !root.wide
-                Layout.preferredWidth: root.wide ? 355 : -1
-                Layout.minimumWidth: root.wide ? 330 : 0
-                Layout.maximumWidth: root.wide ? 390 : 16777215
-                Layout.preferredHeight: 372
-
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 18
-                    spacing: 2
-
-                    Text {
-                        text: "Основные параметры"
-                        color: Theme.text
-                        font.pixelSize: 14
-                        font.weight: Font.DemiBold
-                        Layout.bottomMargin: 6
-                    }
-
-                    MetricSlider {
-                        Layout.fillWidth: true
-                        label: "Скорость"
-                        from: 0.05
-                        to: 3
-                        stepSize: 0.05
-                        value: controller.params.speed || 1
-                        onChanged: controller.setParam("speed", value)
-                    }
-
-                    MetricSlider {
-                        Layout.fillWidth: true
-                        visible: !root.flowWave
-                        label: root.singleWave ? "Сжатие фронта" : "Масштаб"
-                        from: 0.2
-                        to: 4
-                        stepSize: 0.05
-                        value: controller.params.scale || 1
-                        onChanged: controller.setParam("scale", value)
-                    }
-
-                    MetricSlider {
-                        Layout.fillWidth: true
-                        label: "Яркость"
-                        from: 0
-                        to: 1
-                        stepSize: 0.01
-                        value: controller.params.brightness === undefined
-                            ? 0.72
-                            : controller.params.brightness
-                        onChanged: controller.setParam("brightness", value)
-                    }
-
-                    MetricSlider {
-                        Layout.fillWidth: true
-                        label: "Направление"
-                        from: 0
-                        to: 360
-                        stepSize: 1
-                        decimals: 0
-                        suffix: "°"
-                        value: controller.params.angle || 0
-                        onChanged: controller.setParam("angle", value)
-                    }
-
-                    MetricSlider {
-                        Layout.fillWidth: true
-                        label: "FPS (лимит)"
-                        from: 10
-                        to: 60
-                        stepSize: 1
-                        decimals: 0
-                        suffix: " кад/с"
-                        value: controller.params.fps || 30
-                        onChanged: controller.setParam("fps", value)
-                    }
-                }
-            }
-        }
-
-        GridLayout {
-            Layout.fillWidth: true
-            columns: root.wide ? 2 : 1
-            columnSpacing: 18
-            rowSpacing: 18
-
-            Panel {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(520, paletteControls.implicitHeight+36)
-
-                ColumnLayout {
-                    id: paletteControls
-                    anchors.fill: parent
-                    anchors.margins: 18
-                    spacing: 11
-
-                    Column {
-                        spacing: 3
-
-                        Text {
-                            text: "Основная подсветка"
-                            color: Theme.text
-                            font.pixelSize: 14
-                            font.weight: Font.DemiBold
-                        }
-
-                        Text {
-                            text: "Эффект, палитра и готовые цветовые сцены"
-                            color: Theme.textMuted
-                            font.pixelSize: 9
-                        }
-                    }
-
-                    SectionLabel { text: "Эффект" }
-
-                    CalmComboBox {
-                        Layout.fillWidth: true
-                        model: controller.effectItems
-                        textRole: "label"
-                        currentIndex: root.indexOfValue(
-                            controller.effectItems,
-                            controller.effectName
-                        )
-                        onActivated: controller.setEffect(
-                            controller.effectItems[currentIndex].value
-                        )
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-
-                        SectionLabel { text: "Палитра · " + controller.palette.length }
-
-                        Item { Layout.fillWidth: true }
-
-                        AppButton { compact: true; text: "Редактор палитры"; onClicked: editor.begin() }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-
-                        Repeater {
-                            model: controller.palette
-
-                            delegate: Rectangle {
-                                required property string modelData
-                                required property int index
-
+                        KeyboardView { Layout.fillWidth: true; Layout.fillHeight: true }
+                        RowLayout {
+                            spacing: 20
+                            MetricSlider {
                                 Layout.fillWidth: true
-                                Layout.minimumWidth: 14
-                                height: 42
-                                radius: 10
-                                color: modelData
-                                border.width: 1
-                                border.color: Theme.borderStrong
-
+                                label: "Общая яркость"
+                                from: 0; to: 100; stepSize: 1; decimals: 0; suffix: " %"
+                                value: controller.params.brightness * 100
+                                onChanged: function(v) { controller.setParam("brightness", v/100) }
+                            }
+                            MetricSlider {
+                                Layout.preferredWidth: parent.width * 0.4
+                                label: "Лимит кадров"
+                                from: 10; to: 60; stepSize: 1; decimals: 0; suffix: " кад/с"
+                                value: controller.params.fps
+                                onChanged: function(v) { controller.setParam("fps",v) }
+                            }
+                        }
+                    }
+                }
+                Panel {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: paletteBody.implicitHeight + 28
+                    ColumnLayout {
+                        id: paletteBody
+                        anchors.fill: parent
+                        anchors.margins: 14
+                        spacing: 9
+                        RowLayout {
+                            Heading { text: "Палитра  ·  " + controller.palette.length; Layout.fillWidth: true }
+                            AppButton { compact: true; text: "Редактор палитры"; onClicked: editor.begin() }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Repeater {
+                                model: controller.palette.length
                                 Rectangle {
-                                    anchors.fill: parent
-                                    anchors.margins: 1
-                                    radius: 9
-                                    color: "transparent"
-                                    border.width: 1
-                                    border.color: "#16FFFFFF"
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        palettePicker.slotIndex = index
-                                        palettePicker.openFor(modelData)
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 34
+                                    radius: 7
+                                    color: controller.palette[index] || "transparent"
+                                    border.color: hover.containsMouse ? Theme.text : Theme.border
+                                    border.width: hover.containsMouse ? 2 : 1
+                                    scale: hover.containsMouse ? 1.04 : 1
+                                    Behavior on scale { NumberAnimation { duration: 125 } }
+                                    MouseArea {
+                                        id: hover
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            picker.slotIndex = parent.index
+                                            picker.openFor(controller.palette[parent.index])
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-
-                    MetricSlider {
-                        Layout.fillWidth: true
-                        label: "Пауза на каждом цвете"
-                        from: 0
-                        to: 8
-                        stepSize: 0.1
-                        decimals: 1
-                        suffix: " с"
-                        value: controller.params.palette_delay || 0
-                        onChanged: controller.setParam("palette_delay", value)
-                    }
-
-                    MetricSlider {
-                        Layout.fillWidth: true
-                        label: root.flowWave ? "Смена цвета на клавише при 1×" : root.singleWave ? "Проход при скорости 1×" : "Длительность перехода"
-                        from: 0.1
-                        to: root.anyWave ? 8 : 5
-                        stepSize: 0.05
-                        decimals: 2
-                        suffix: " с"
-                        value: controller.params.palette_transition === undefined
-                            ? 0.6
-                            : controller.params.palette_transition
-                        onChanged: controller.setParam("palette_transition", value)
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.anyWave
-                            ? (root.flowWave ? "Переход " : "Проход ") + ((controller.params.palette_transition || 0.6) / Math.max(0.05,controller.params.speed)).toFixed(2) +
-                              " с   ·   Пауза " + Number(controller.params.palette_delay || 0).toFixed(1) + " с"
-                            : controller.params.palette_delay > 0
-                            ? "Цикл: пауза → плавный переход → следующий цвет"
-                            : "0 с — дополнительная задержка палитры отключена"
-                        color: Theme.textSubtle
-                        font.pixelSize: 8
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 9
-
-                        CalmComboBox {
-                            id: palettePresetBox
-                            Layout.fillWidth: true
-                            model: controller.palettePresetItems
-                            textRole: "label"
+                        Note {
+                            text: root.chosen === "Rainbow" ? "Радуга использует свой спектр. Палитра сохранится для других эффектов."
+                                : "Нажми на цвет, чтобы изменить его. В редакторе можно добавить и переставить цвета."
                         }
-
-                        AppButton {
-                            text: "Применить гамму"
-                            compact: true
-                            onClicked: {
-                                if (palettePresetBox.currentIndex >= 0) {
-                                    controller.applyPalettePreset(
-                                        controller.palettePresetItems[
-                                            palettePresetBox.currentIndex
-                                        ].value
-                                    )
-                                }
+                        RowLayout {
+                            CalmComboBox {
+                                id: colors
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                model: controller.palettePresetItems
+                                textRole: "label"
+                            }
+                            AppButton {
+                                compact: true; text: "Применить палитру"
+                                enabled: colors.currentIndex >= 0
+                                onClicked: controller.applyPalettePreset(colors.model[colors.currentIndex].value)
                             }
                         }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 9
-
-                        CalmComboBox {
-                            id: presetBox
-                            Layout.fillWidth: true
-                            model: controller.presetItems
-                            textRole: "label"
-                        }
-
-                        AppButton {
-                            text: "Применить сцену"
-                            accent: true
-                            compact: true
-                            onClicked: {
-                                if (presetBox.currentIndex >= 0) {
-                                    controller.applyPreset(
-                                        controller.presetItems[
-                                            presetBox.currentIndex
-                                        ].value
-                                    )
-                                }
+                        RowLayout {
+                            CalmComboBox {
+                                id: scenes
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                model: controller.presetItems
+                                textRole: "label"
+                            }
+                            AppButton {
+                                compact: true; text: "Применить сцену"
+                                enabled: scenes.currentIndex >= 0
+                                onClicked: controller.applyPreset(scenes.model[scenes.currentIndex].value)
                             }
                         }
+                        Note { text: "Сцена заменит эффект, палитру и яркость." }
                     }
                 }
             }
-
             Panel {
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.max(520, fineGrid.implicitHeight+116)
-
+                Layout.preferredWidth: Math.max(330, root.width * 0.385)
+                Layout.fillHeight: true
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 18
-                    spacing: 12
-
+                    anchors.margins: 15
+                    spacing: 11
                     RowLayout {
-                        Layout.fillWidth: true
-
-                        Column {
-                            spacing: 3
-
-                            Text {
-                                text: "Тонкая настройка эффекта"
-                                color: Theme.text
-                                font.pixelSize: 14
-                                font.weight: Font.DemiBold
-                            }
-
-                            Text {
-                                text: controller.effectParameterItems.length > 0
-                                    ? "Индивидуальные параметры выбранного эффекта"
-                                    : "У выбранного эффекта нет дополнительных параметров"
-                                color: Theme.textMuted
-                                font.pixelSize: 9
-                            }
-                        }
-
-                        Item { Layout.fillWidth: true }
-
+                        Heading { text: "Эффект"; Layout.fillWidth: true }
                         AppButton {
-                            visible: controller.effectParameterItems.length > 0
-                            text: "Сбросить"
-                            compact: true
+                            compact: true; text: "Сбросить"
+                            enabled: root.current.controls.length > 0
                             onClicked: controller.resetEffectParameters()
                         }
                     }
-
-                    GridLayout {
-                        id: fineGrid
-                        Layout.fillWidth: true
-                        columns: width >= 490 ? 2 : 1
-                        columnSpacing: 22
-                        rowSpacing: 8
-                        visible: controller.effectParameterItems.length > 0
-
-                        Repeater {
-                            model: controller.effectParameterItems
-
-                            delegate: MetricSlider {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                visible: modelData.key !== "wave_bounce" && modelData.key !== "wave_reverse"
-                                label: modelData.label
-                                from: modelData.min
-                                to: modelData.max
-                                stepSize: modelData.step
-                                decimals: modelData.decimals
-                                suffix: modelData.suffix
-                                value: controller.params[modelData.key] === undefined
-                                    ? modelData.default
-                                    : controller.params[modelData.key]
-                                onChanged: controller.setParam(
-                                    modelData.key,
-                                    value
-                                )
-                            }
-                        }
-                    }
-
                     RowLayout {
-                        visible: root.anyWave
                         Layout.fillWidth: true
-                        Text { Layout.fillWidth: true; text: root.flowWave ? "Обратное направление" : "Менять направление после каждого прохода"; color: Theme.textSecondary; font.pixelSize: 11 }
-                        CalmSwitch {
-                            checked: (root.flowWave ? controller.params.wave_reverse : controller.params.wave_bounce) >= 0.5
-                            onToggled: controller.setParam(root.flowWave ? "wave_reverse" : "wave_bounce",checked ? 1 : 0)
-                        }
-                    }
-                    ColumnLayout {
-                        visible: root.flowWave
-                        Layout.fillWidth: true
-                        spacing: 12
-                        SectionLabel { text: "Движение палитры" }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Repeater {
-                                model: [
-                                    {name:"Одна волна", span:1, depth:0, time:0.6},
-                                    {name:"Течение", span:0.65, depth:0.2, time:1.1},
-                                    {name:"Гребень", span:1, depth:0.85, time:0.4}
-                                ]
-                                delegate: AppButton {
-                                    required property var modelData
-                                    text: modelData.name
-                                    compact: true
-                                    Layout.fillWidth: true
-                                    onClicked: {
-                                        controller.setParam("wave_span",modelData.span)
-                                        controller.setParam("wave_depth",modelData.depth)
-                                        controller.setParam("wave_smooth",0.85)
-                                        controller.setParam("speed",1)
-                                        controller.setParam("palette_delay",0)
-                                        controller.setParam("palette_transition",modelData.time)
-                                    }
+                        spacing: 4
+                        Repeater {
+                            model: ["Волны","Цвет","Свет","Природа"]
+                            Rectangle {
+                                required property string modelData
+                                readonly property bool active: root.current.group === modelData
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                Layout.preferredHeight: 32
+                                radius: 10
+                                color: active ? Theme.accentSoft : area.containsMouse ? Theme.input : "transparent"
+                                border.color: active ? Theme.accent : "transparent"
+                                Behavior on color { ColorAnimation { duration: 150 } }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: parent.modelData
+                                    color: parent.active ? Theme.text : Theme.textSecondary
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
+                                }
+                                MouseArea {
+                                    id: area
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: if (!parent.active) controller.setEffect(root.catalog.find(e => e.group === parent.modelData).value)
                                 }
                             }
                         }
-                        Text {
-                            Layout.fillWidth: true
-                            wrapMode: Text.WordWrap
-                            font.pixelSize: 11
-                            color: Theme.textMuted
-                            text: "Пауза удерживает цвет на каждой клавише по очереди. Для непрерывного перелива поставьте 0 с. Прежний синусоидальный рисунок доступен в режиме «Волна · классика»."
-                        }
                     }
-                    ColumnLayout {
-                        visible: root.singleWave
+                    CalmComboBox {
                         Layout.fillWidth: true
-                        spacing: 10
-                        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.borderStrong }
-                        SectionLabel { text: "Характер заливки" }
-                        RowLayout {
-                            Layout.fillWidth: true
+                        model: root.family
+                        textRole: "label"
+                        currentIndex: root.family.findIndex(e => e.value === root.chosen)
+                        onActivated: function(i) { controller.setEffect(root.family[i].value) }
+                    }
+                    Note { text: root.current.description; font.pixelSize: 12 }
+                    Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
+                    Flickable {
+                        id: scroll
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        contentWidth: width
+                        contentHeight: settings.implicitHeight + 8
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar {}
+                        ColumnLayout {
+                            id: settings
+                            width: scroll.width - 12
+                            spacing: 16
+                            Note {
+                                visible: !root.current.controls.length
+                                text: "Выбери первый цвет слева и настрой общую яркость."
+                            }
                             Repeater {
-                                model: [
-                                    {name:"Шёлк", width:0.95, soft:1, glow:0, time:2.4, wait:0},
-                                    {name:"Неон", width:0.35, soft:1, glow:0.36, time:1.25, wait:0.4},
-                                    {name:"Разрез", width:0.10, soft:0.35, glow:0.12, time:0.85, wait:0.8}
-                                ]
-                                delegate: AppButton {
+                                model: root.current.controls
+                                ColumnLayout {
                                     required property var modelData
+                                    id: field
+                                    readonly property real number: controller.params[modelData.key] ?? modelData.default
                                     Layout.fillWidth: true
-                                    compact: true
-                                    text: modelData.name
-                                    onClicked: {
-                                        controller.setParam("speed",1)
-                                        controller.setParam("scale",1)
-                                        controller.setParam("wave_width",modelData.width)
-                                        controller.setParam("wave_softness",modelData.soft)
-                                        controller.setParam("wave_highlight",modelData.glow)
-                                        controller.setParam("palette_transition",modelData.time)
-                                        controller.setParam("palette_delay",modelData.wait)
+                                    spacing: 2
+                                    MetricSlider {
+                                        visible: !field.modelData.toggle
+                                        Layout.fillWidth: true
+                                        label: field.modelData.label
+                                        value: field.number
+                                        from: field.modelData.min
+                                        to: field.modelData.max
+                                        stepSize: field.modelData.step
+                                        decimals: field.modelData.decimals
+                                        suffix: field.modelData.suffix
+                                        onChanged: function(v) { controller.setParam(field.modelData.key,v) }
                                     }
+                                    RowLayout {
+                                        visible: field.modelData.toggle
+                                        Note { text: field.modelData.label }
+                                        CalmSwitch {
+                                            checked: field.number >= 0.5
+                                            onToggled: controller.setParam(field.modelData.key,checked ? 1 : 0)
+                                        }
+                                    }
+                                    Note { visible: text.length > 0; text: field.modelData.hint }
                                 }
-                            }
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            color: Theme.textMuted
-                            font.pixelSize: 11
-                            wrapMode: Text.WordWrap
-                            text: "Пресеты меняют скорость, масштаб, паузу и форму заливки. Палитра и угол сохраняются."
-                        }
-                    }
-                    Item { Layout.fillHeight: true }
-
-                    Rectangle {
-                        visible: controller.effectParameterItems.length === 0
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 110
-                        radius: 12
-                        color: Theme.panelAlt
-                        border.width: 1
-                        border.color: Theme.border
-
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: 5
-
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Дополнительных настроек нет"
-                                color: Theme.textSecondary
-                                font.pixelSize: 11
-                                font.weight: Font.DemiBold
-                            }
-
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Используйте основные параметры справа от клавиатуры"
-                                color: Theme.textMuted
-                                font.pixelSize: 9
                             }
                         }
                     }

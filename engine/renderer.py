@@ -11,7 +11,7 @@ from .effects import EFFECTS
 from .layers import Layer
 from .effect_config import EFFECT_PARAM_DEFAULTS, EXTRA_PRESETS
 from .reactive import ReactiveInput
-from .palette_timing import palette_cycle_position
+from copy import copy
 DEFAULT_PARAMS = {'speed': 1.0, 'scale': 1.0, 'angle': 25.0, 'brightness': 0.72, 'fps': 30.0, 'reactive_strength': 0.9, 'reactive_decay': 0.85, 'reactive_speed': 0.78, 'audio_gain': 1.25, 'overlay_opacity': 1.0, 'palette_delay': 0.0, 'palette_transition': 0.6}
 BUILTIN_PRESETS = {'Midnight Aurora': {'effect': 'Aurora', 'palette': ['#10002b', '#3c096c', '#7b2cbf', '#c77dff', '#4cc9f0'], 'params': {'speed': 0.72, 'scale': 1.35, 'brightness': 0.74, 'angle': 30}}, 'Cyber Ice': {'effect': 'Plasma', 'palette': ['#001219', '#005f73', '#0a9396', '#94d2bd', '#e9d8a6'], 'params': {'speed': 0.8, 'scale': 1.15, 'brightness': 0.78, 'angle': 10}}, 'Deep Ocean': {'effect': 'Ocean', 'palette': ['#001233', '#023e8a', '#0077b6', '#00b4d8', '#90e0ef'], 'params': {'speed': 0.62, 'scale': 1.2, 'brightness': 0.7, 'angle': 0}}, 'Inferno': {'effect': 'Fire', 'palette': ['#100000', '#5c0000', '#ff3c00', '#ff9e00', '#fff1a8'], 'params': {'speed': 1.15, 'scale': 1.25, 'brightness': 0.85, 'angle': 0}}, 'Toxic Matrix': {'effect': 'Matrix', 'palette': ['#001800', '#007a00', '#39ff14', '#d8ffd0'], 'params': {'speed': 1.15, 'scale': 1, 'brightness': 0.78, 'angle': 90}}, 'Sunset Drive': {'effect': 'Gradient', 'palette': ['#240046', '#7b2cbf', '#ff006e', '#fb5607', '#ffbe0b'], 'params': {'speed': 0.35, 'scale': 1.5, 'brightness': 0.8, 'angle': 18}}, 'Scanner Red': {'effect': 'Scanner', 'palette': ['#120000', '#ff143d'], 'params': {'speed': 1.1, 'scale': 1.1, 'brightness': 0.82, 'angle': 0}}, 'Twinkle Night': {'effect': 'Twinkle', 'palette': ['#080914', '#25184a', '#6d5dfc', '#ffffff'], 'params': {'speed': 0.7, 'scale': 1, 'brightness': 0.7, 'angle': 0}}}
 
@@ -65,7 +65,8 @@ class Renderer:
             try: self.effect.close()
             except Exception: pass
             self._palette_cycle_states.pop("main", None)
-            self._previous_colors = dict(self.last_colors)
+            if self.running:
+                self.begin_transition()
             self.effect_name = name
             self.effect = EFFECTS[name]()
             self._last_effect_change = time.perf_counter()
@@ -186,74 +187,12 @@ class Renderer:
         else:
             amount=min(1,(bass*0.72+level*0.35)*gain); out={k:multiply(color,amount) for k in KEY_OFFSETS}
         return out
-    def _palette_with_delay(self, palette, now, delay, transition=0.6, key="main"):
-        """Rotate the palette using a predictable hold -> crossfade cycle.
-
-        `delay` is the exact time the current palette position is held.
-        `transition` is a separate crossfade duration. The cycle starts at the
-        first palette position whenever colors or timing settings change.
-        """
-        if len(palette) < 2:
-            self._palette_cycle_states.pop(str(key), None)
-            return palette
-
-        try:
-            delay = float(delay)
-            transition = float(transition)
-        except Exception:
-            self._palette_cycle_states.pop(str(key), None)
-            return palette
-
-        if delay <= 0.0:
-            self._palette_cycle_states.pop(str(key), None)
-            return palette
-
-        hold_time = max(0.05, delay)
-        transition_time = max(0.05, min(5.0, transition))
-        cycle_key = str(key)
-        signature = tuple(
-            tuple(int(round(channel)) for channel in color)
-            for color in palette
-        )
-        settings = (
-            signature,
-            round(hold_time, 4),
-            round(transition_time, 4),
-        )
-
-        state = self._palette_cycle_states.get(cycle_key)
-        if state is None or state.get("settings") != settings:
-            state = {
-                "settings": settings,
-                "anchor": float(now),
-            }
-            self._palette_cycle_states[cycle_key] = state
-
-        elapsed = max(0.0, float(now) - state["anchor"])
-        index, next_index, blend = palette_cycle_position(
-            elapsed,
-            len(palette),
-            hold_time,
-            transition_time,
-        )
-        current = palette[index:] + palette[:index]
-        following = palette[next_index:] + palette[:next_index]
-        return [mix(a, b, blend) for a, b in zip(current, following)]
-
     def _render_custom_layer(self, layer, now, base_params, audio_levels):
         keys=layer.keys(); p=dict(base_params); p.update(layer.params or {})
         if layer.type=='Effect':
             obj=self._effect_for_layer(layer)
             if obj is None: return (None,keys)
             palette=[hex_to_rgb(x) for x in layer.palette] if layer.palette else [(255,255,255)]
-            if not getattr(obj, "owns_palette_clock", False):
-                palette=self._palette_with_delay(
-                    palette,
-                    now,
-                    p.get('palette_delay', 0.0),
-                    p.get('palette_transition', 0.6),
-                    key=f'layer:{layer.id}',
-                )
             return (obj.frame(now,palette,p),keys)
         if layer.type=='Static':
             c=tuple(layer.color); return ({k:c for k in KEY_OFFSETS},keys)
@@ -283,25 +222,13 @@ class Renderer:
     def render_frame(self, start, *, desktop=True):
         """Compose one frame without starting a device or input thread."""
         with self._lock:
-            p=dict(self.params); palette=list(self.palette); effect=self.effect; reactive_enabled=self.reactive_enabled; reactive_color=self.reactive_color; reactive_mode=self.reactive_mode; audio_enabled=self.audio_enabled; audio_mode=self.audio_mode; overlay_enabled=self.overlay_enabled; overlay_keys=set(self.overlay_keys); overlay_color=self.overlay_color; overlay_key_colors={k:tuple(v) for k,v in self.overlay_key_colors.items()}; layers=[Layer.from_dict(x.to_dict()) for x in self.layers]; prev=self._previous_colors; change_time=self._last_effect_change; transition_from=self._transition_from; transition_started=self._transition_started; transition_duration=self.transition_duration
+            p=dict(self.params); palette=list(self.palette); effect=self.effect; reactive_enabled=self.reactive_enabled; reactive_color=self.reactive_color; reactive_mode=self.reactive_mode; audio_enabled=self.audio_enabled; audio_mode=self.audio_mode; overlay_enabled=self.overlay_enabled; overlay_keys=set(self.overlay_keys); overlay_color=self.overlay_color; overlay_key_colors={k:tuple(v) for k,v in self.overlay_key_colors.items()}; layers=[copy(x) for x in self.layers if x.enabled and x.opacity>0]; transition_from=self._transition_from; transition_started=self._transition_started; transition_duration=self.transition_duration
         anim=self.animator.sample(start)
         if anim is not None:
             p['speed']=anim['speed']; p['scale']=anim['scale']; p['brightness']=anim['brightness']; p['angle']=anim['angle']; palette=list(anim['palette'])
-        if not getattr(effect, "owns_palette_clock", False):
-            palette=self._palette_with_delay(
-                palette,
-                start,
-                p.get('palette_delay', 0.0),
-                p.get('palette_transition', 0.6),
-                key='main',
-            )
         if desktop and start-self._last_audio_sync>1.0:
             need_audio=audio_enabled or any((x.enabled and x.type=='Audio' for x in layers)); self.audio.start() if need_audio else self.audio.stop(); self._last_audio_sync=start
         audio_levels=self.audio.levels(); colors=effect.frame(start,palette,p)
-        if prev is not None:
-            alpha=min(1,(start-change_time)/0.38); colors={k:mix(prev.get(k,(0,0,0)),colors.get(k,(0,0,0)),alpha) for k in colors}
-            if alpha>=1:
-                with self._lock: self._previous_colors=None
         for layer in layers:
             if not layer.enabled or layer.opacity<=0: continue
             rendered,keys=self._render_custom_layer(layer,start,p,audio_levels)
@@ -311,18 +238,22 @@ class Renderer:
         if overlay_enabled: colors=self._quick_overlay(colors,overlay_key_colors,overlay_keys,overlay_color,p['overlay_opacity'])
         # Global brightness controls the steady scene. Reactive feedback is composited afterwards.
         br=max(0,min(1,p['brightness'])); final={k:tuple((clamp255(v*br) for v in c)) for k,c in colors.items()}
-        if reactive_enabled:
+        if reactive_enabled and self.reactive.has_feedback(start,p["reactive_decay"],self.reactive_hold):
             final=self.reactive.apply(final,start,color=reactive_color,strength=p['reactive_strength'],decay=p['reactive_decay'],radius_speed=p['reactive_speed'],mode=reactive_mode,hold=self.reactive_hold)
             final={k:tuple((clamp255(v) for v in c)) for k,c in final.items()}
         if transition_from is not None and transition_duration>0:
             alpha=min(1.0,(start-transition_started)/transition_duration); final={k:tuple((clamp255(v) for v in mix(transition_from.get(k,(0,0,0)),final.get(k,(0,0,0)),alpha))) for k in final}
             if alpha>=1.0:
-                with self._lock: self._transition_from=None
+                with self._lock:
+                    if self._transition_from is transition_from:
+                        self._transition_from=None
         final = self.player.render(final, start)
         return final
 
     def _loop(self):
-        last_stat=time.perf_counter(); stat_frames=0; self._last_audio_sync=0.0
+        last_stat = deadline = time.perf_counter()
+        stat_frames = 0
+        self._last_audio_sync = 0.0
         try:
             while not self._stop.is_set():
                 start=time.perf_counter()
@@ -333,8 +264,15 @@ class Renderer:
                 stat_frames+=1; now=time.perf_counter()
                 if now-last_stat>=1:
                     self.actual_fps=stat_frames/(now-last_stat); stat_frames=0; last_stat=now
-                target=1/max(10,min(60,self.params['fps'])); spent=time.perf_counter()-start
-                if spent<target: self._stop.wait(target-spent)
+                # Pace against a deadline. Don't add each scheduling overrun
+                # to subsequent frames, or send catch-up bursts after stalls.
+                period = 1/max(10, min(60, self.params['fps']))
+                deadline += period
+                remaining = deadline - time.perf_counter()
+                if remaining > 0:
+                    time.sleep(remaining)
+                else:
+                    deadline = time.perf_counter()
         except Exception as e:
             self.last_error=f'{type(e).__name__}: {e}'
         finally:

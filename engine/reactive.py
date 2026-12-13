@@ -234,6 +234,12 @@ class ReactiveInput:
             self._held.clear()
             self._released.clear()
 
+    def has_feedback(self, now, decay, hold):
+        with self.lock:
+            if hold and (self._held or any(now-ts < decay for ts in self._released.values())):
+                return True
+            return bool(self.events and now-self.events[-1][1] <= max(0.15, decay))
+
     def apply(
         self,
         colors,

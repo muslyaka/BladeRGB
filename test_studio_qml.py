@@ -20,7 +20,7 @@ def main():
     from blade.layout import KEY_GEOMETRY
     from engine.sequences import Player
     from engine.renderer import DEFAULT_PARAMS
-    from engine.effect_config import EFFECT_PARAMETER_SCHEMA
+    from engine.effect_config import EFFECT_PARAMETER_SCHEMA, DESCRIPTIONS, controls
 
     app = QApplication([])
     warnings = []
@@ -37,6 +37,8 @@ def main():
     controller = QQmlPropertyMap()
     for key, value in dict(theme="dark", connected=False, effectName="Wave",
                            params=DEFAULT_PARAMS, palette=["#ff0000","#1122ff"]*8,
+                           overviewEffects=[dict(value=n,label=n,group=g,description=d,controls=controls(n))
+                                            for n,(g,d) in DESCRIPTIONS.items()],
                            effectItems=[{"label":"Wave","value":"Wave"}],
                            effectParameterItems=EFFECT_PARAMETER_SCHEMA["Wave"],
                            presetItems=[], palettePresetItems=[], savedPalettes={}, running=False, actualFps=0, statusText="READY", logoRgbw=False, accentColor="#41cdbe", paintedColors={},
@@ -97,7 +99,6 @@ ApplicationWindow {
     WindowEdges { anchors.fill: parent; host: win }
     Component.onCompleted: Qt.callLater(function() {
         overview.visible=true
-        overview.contentY=390
         paletteTest.begin()
         paletteTest.generate(0)
         if (paletteTest.colors.length!==8 || paletteTest.colors[0]!=="#ff0000") throw Error("gradient")
@@ -157,6 +158,9 @@ ApplicationWindow {
         controller.insert("logoRgbw", False)
         assert logo.property("ink") == initial
         assert shows.preview and shows.preview.duration == 5000
+        for name in DESCRIPTIONS:
+            controller.insert("effectName",name)
+            QTest.qWait(20)
         assert not warnings, warnings[:3]
 
 

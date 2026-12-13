@@ -106,9 +106,7 @@ Item {
                             ? Theme.accentLight
                             : Theme.borderStrong
 
-                        Behavior on color {
-                            ColorAnimation { duration: 80 }
-                        }
+                        // Live RGB frames are already interpolated by the renderer.
 
                         Rectangle {
                             anchors.fill: parent

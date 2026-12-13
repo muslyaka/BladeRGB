@@ -93,4 +93,23 @@ for name,cls in EFFECTS.items():
     for pal in ([red], [red,green], [red,green]*8):
         frame=cls().render(123.0,pal,p)
         assert frame, name
+from engine.effect_config import DESCRIPTIONS, controls, defaults
+import time
+
+assert DESCRIPTIONS.keys() == EFFECTS.keys()
+for name, factory in EFFECTS.items():
+    params = dict(DEFAULT_PARAMS, **defaults(name))
+    fx = factory()
+    start = time.perf_counter()
+    samples = set()
+    for step in range(120):
+        frame = fx.frame(90000+step/30,[red,green,blue],params)
+        assert frame.keys() == NORMALIZED_CENTERS.keys()
+        samples.add(bytes(round(v) for rgb in frame.values() for v in rgb))
+    assert name == "Static" or len(samples)>10, name
+    print(name, round((time.perf_counter()-start)*1000/120,3), "ms/frame including validation")
+    for control in controls(name):
+        assert control["key"] in DEFAULT_PARAMS
+        for edge in ("min","max"):
+            fx.frame(90005,[blue],dict(params, **{control["key"]:control[edge]}))
 print("palette timing and effects tests: OK")
