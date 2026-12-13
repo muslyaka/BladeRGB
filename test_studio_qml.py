@@ -19,6 +19,8 @@ def main():
     from app.sequences import Library
     from blade.layout import KEY_GEOMETRY
     from engine.sequences import Player
+    from engine.renderer import DEFAULT_PARAMS
+    from engine.effect_config import EFFECT_PARAMETER_SCHEMA
 
     app = QApplication([])
     warnings = []
@@ -33,7 +35,11 @@ def main():
     owner.renderer = SimpleNamespace(player=Player())
     owner._hotkeys = SimpleNamespace(enabled=False)
     controller = QQmlPropertyMap()
-    for key, value in dict(theme="dark", running=False, actualFps=0, statusText="READY", logoRgbw=False, accentColor="#41cdbe", paintedColors={},
+    for key, value in dict(theme="dark", connected=False, effectName="Wave",
+                           params=DEFAULT_PARAMS, palette=["#ff0000","#1122ff"]*8,
+                           effectItems=[{"label":"Wave","value":"Wave"}],
+                           effectParameterItems=EFFECT_PARAMETER_SCHEMA["Wave"],
+                           presetItems=[], palettePresetItems=[], savedPalettes={}, running=False, actualFps=0, statusText="READY", logoRgbw=False, accentColor="#41cdbe", paintedColors={},
                            frameColors={}, keyboardLayout=[
                                dict(name=n,x=x,y=y,w=w,h=h)
                                for n,(x,y,w,h) in KEY_GEOMETRY.items()]).items():
@@ -81,9 +87,17 @@ ApplicationWindow {
             function replacePalette(list) { palette=list }
         }
     }
+    Dashboard {
+        id: overview
+        anchors.fill: parent
+        anchors.topMargin: 70
+        visible: false
+    }
     ShowStudio { id: studio; anchors.fill: parent; anchors.topMargin: 70 }
     WindowEdges { anchors.fill: parent; host: win }
     Component.onCompleted: Qt.callLater(function() {
+        overview.visible=true
+        overview.contentY=390
         paletteTest.begin()
         paletteTest.generate(0)
         if (paletteTest.colors.length!==8 || paletteTest.colors[0]!=="#ff0000") throw Error("gradient")

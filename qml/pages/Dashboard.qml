@@ -179,7 +179,7 @@ Flickable {
 
                     MetricSlider {
                         Layout.fillWidth: true
-                        label: "Масштаб"
+                        label: root.singleWave ? "Сжатие фронта" : "Масштаб"
                         from: 0.2
                         to: 4
                         stepSize: 0.05
@@ -472,6 +472,7 @@ Flickable {
                             delegate: MetricSlider {
                                 required property var modelData
                                 Layout.fillWidth: true
+                                visible: modelData.key !== "wave_bounce"
                                 label: modelData.label
                                 from: modelData.min
                                 to: modelData.max
@@ -489,6 +490,54 @@ Flickable {
                         }
                     }
 
+                    RowLayout {
+                        visible: root.singleWave
+                        Layout.fillWidth: true
+                        Text { Layout.fillWidth: true; text: "Менять направление после каждого прохода"; color: Theme.textSecondary; font.pixelSize: 11 }
+                        CalmSwitch {
+                            checked: controller.params.wave_bounce >= 0.5
+                            onToggled: controller.setParam("wave_bounce",checked ? 1 : 0)
+                        }
+                    }
+                    ColumnLayout {
+                        visible: root.singleWave
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.borderStrong }
+                        SectionLabel { text: "Характер волны" }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Repeater {
+                                model: [
+                                    {name:"Шёлк", width:0.95, soft:1, glow:0, time:2.4, wait:0},
+                                    {name:"Неон", width:0.35, soft:1, glow:0.36, time:1.25, wait:0.4},
+                                    {name:"Разрез", width:0.10, soft:0.35, glow:0.12, time:0.85, wait:0.8}
+                                ]
+                                delegate: AppButton {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    compact: true
+                                    text: modelData.name
+                                    onClicked: {
+                                        controller.setParam("speed",1)
+                                        controller.setParam("scale",1)
+                                        controller.setParam("wave_width",modelData.width)
+                                        controller.setParam("wave_softness",modelData.soft)
+                                        controller.setParam("wave_highlight",modelData.glow)
+                                        controller.setParam("palette_transition",modelData.time)
+                                        controller.setParam("palette_delay",modelData.wait)
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            color: Theme.textMuted
+                            font.pixelSize: 11
+                            wrapMode: Text.WordWrap
+                            text: "Пресеты меняют скорость, масштаб, паузу и форму волны. Палитра и угол сохраняются."
+                        }
+                    }
                     Item { Layout.fillHeight: true }
 
                     Rectangle {
