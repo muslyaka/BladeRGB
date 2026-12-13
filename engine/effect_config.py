@@ -22,7 +22,7 @@ EFFECT_PARAMETER_SCHEMA = {
     ],
     "Rainbow": [
         slider("rainbow_saturation", "Насыщенность", 0.15, 1.0, 0.01, 0.95),
-        slider("rainbow_width", "Ширина спектра", 0.2, 2.5, 0.05, 1.0),
+        slider("rainbow_width", "Повторы спектра", 0.2, 2.5, 0.05, 1.0),
         slider("hue_shift", "Сдвиг оттенка", 0.0, 1.0, 0.01, 0.0),
     ],
     "Aurora": [
@@ -84,7 +84,7 @@ EFFECT_PARAMETER_SCHEMA = {
     "Color Cycle": [],
     "Neon Flow": [
         slider("flow_twist", "Изгиб потока", 0.0, 5.0, 0.05, 1.6),
-        slider("flow_width", "Ширина лент", 0.3, 4.0, 0.05, 1.35),
+        slider("flow_width", "Число лент", 0.3, 4.0, 0.05, 1.35),
     ],
     "Lava Lamp": [
         slider("lava_blob_size", "Размер пузырей", 0.06, 0.35, 0.01, 0.17),
@@ -142,6 +142,40 @@ DESCRIPTIONS = {
 TIMED = {"Wave", "Color Sweep", "Color Cycle"}
 DIRECTIONAL = {"Wave","Sine Wave","Color Sweep","Dual Wave","Scanner","Comet","Neon Flow","Rainbow","Gradient"}
 HINTS = {
+    "gradient_offset":"Сдвигает начальную точку вдоль палитры.",
+    "rainbow_width":"1 — полный спектр от края до края. 2 — два спектра.",
+    "rainbow_saturation":"Уменьши, чтобы получить пастельные цвета.",
+    "hue_shift":"Выбирает начальный оттенок радуги.",
+    "aurora_detail":"Добавляет мелкие блики вдоль полосы сияния.",
+    "aurora_glow":"Затемняет фон по краям светящейся полосы.",
+    "plasma_detail":"Чем выше значение, тем мельче узор.",
+    "plasma_warp":"Закручивает границы цветных пятен.",
+    "wave_reverse":"Меняет направление движения на противоположное.",
+    "wave_bounce":"Каждая следующая заливка начинается с другого края.",
+    "wave_softness":"Смягчает границы полосы смешивания.",
+    "wave_highlight":"Добавляет белый свет на границе двух цветов.",
+    "radial_density":"Увеличь, чтобы круги располагались ближе друг к другу.",
+    "scanner_halo":"Добавляет рассеянный свет по сторонам луча.",
+    "scanner_width":"Расширяет центральную полосу луча.",
+    "scanner_glow":"Определяет яркость луча относительно фона.",
+    "twinkle_density":"Чем выше значение, тем больше клавиш светится одновременно.",
+    "twinkle_sharpness":"Укорачивает яркую часть вспышки.",
+    "twinkle_floor":"Свет между вспышками. При нуле клавиши гаснут полностью.",
+    "fire_turbulence":"Усиливает колебания языков пламени.",
+    "fire_height":"1 — огонь достигает верхнего ряда.",
+    "ocean_chop":"Усиливает перепады между бликами и тенями.",
+    "ocean_depth":"Смещает оттенки к началу палитры.",
+    "matrix_trail":"Как далеко тянется свет за каждой каплей.",
+    "matrix_density":"Чем выше значение, тем меньше расстояние между каплями.",
+    "breathing_curve":"Увеличь, чтобы свет дольше оставался приглушённым.",
+    "flow_twist":"Сильнее изгибает световые ленты.",
+    "flow_width":"Чем выше значение, тем больше лент видно одновременно.",
+    "lava_blob_size":"Увеличь, чтобы соседние пятна сливались чаще.",
+    "lava_contrast":"Подчёркивает светлую середину каждого пятна.",
+    "comet_width":"Увеличивает светящуюся часть кометы.",
+    "comet_tail":"Определяет, как далеко тянется след.",
+    "ring_count":"Больше колец — меньше расстояние между ними.",
+    "ring_width":"Увеличивает ширину светлой части кольца.",
     "speed":"1× — обычный темп. 2× — вдвое быстрее.",
     "angle":"0° — вправо, 90° — вниз, 180° — влево, 270° — вверх.",
     "palette_transition":"Время смены одного цвета на другой.",
@@ -171,8 +205,6 @@ def controls(name):
         items.append(slider("speed","Скорость",0.05,3,0.05,1,2,"×"))
     if name in DIRECTIONAL:
         items.append(slider("angle","Направление",0,360,1,0,0,"°"))
-    if name == "Sine Wave":
-        items.append(slider("scale","Сжатие рисунка",0.2,4,0.05,1,2,"×"))
     items.extend(EFFECT_PARAMETER_SCHEMA[name])
     return [dict(item, hint=HINTS.get(item["key"],""),
                  toggle=item["key"] in ("wave_bounce","wave_reverse")) for item in items]

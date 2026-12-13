@@ -101,6 +101,7 @@ class WaveEffect(Timed):
         if len(colors)==1:
             colors.append(multiply(colors[0],0.05))
         count = len(colors)
+        phase %= count
         span = p.get("wave_span",1)
         reverse = p.get("wave_reverse",0)>=0.5
         softness = p.get("wave_smooth",0.85)
@@ -169,7 +170,7 @@ def breathe(t,c,p):
 def sine(t,c,p):
     a = math.radians(p["angle"])
     dx,dy = math.cos(a),math.sin(a)
-    f = TAU*p["wave_frequency"]*p["scale"]
+    f = TAU*p["wave_frequency"]
     return {k:ramp(c,(0.5+0.5*math.sin((x*dx+y*dy)*f-t*2.1))**p["wave_sharpness"])
             for k,(x,y) in KEYS}
 
@@ -250,8 +251,9 @@ def matrix(t,c,p):
     for k,(x,y) in KEYS:
         column = round(x*23)
         rate = 0.28+0.23*((column*0.618)%1)
-        head = ((t*rate*p["matrix_density"]+column*0.75487766)%1)*(1.2+length)-0.1
-        d = head-y
+        spacing = (1.2+length)/p["matrix_density"]
+        head = (t*rate*(1.2+length)+column*0.75487766*spacing)%spacing-0.1
+        d = (head-y+0.1)%spacing-0.1
         v = gaussian(d/0.056) if d<0 else smooth(1-d/length)
         out[k] = multiply(ramp(c,0.2+0.8*v),0.035+0.965*v)
     return out
