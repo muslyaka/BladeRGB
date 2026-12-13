@@ -33,19 +33,18 @@ CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 PROFILE_DIR.mkdir(parents=True, exist_ok=True)
 
 EFFECT_LABELS = {
-    "Sine Wave": "Волна · синус",
+    "Sine Wave": "Волна · классика", "Color Sweep": "Заливка",
     "Static": "Статичный цвет", "Gradient": "Градиент", "Rainbow": "Радуга", "Aurora": "Аврора",
     "Plasma": "Плазма", "Wave": "Волна", "Radial": "Радиальная волна", "Scanner": "Сканер",
     "Twinkle": "Мерцание", "Fire": "Огонь", "Ocean": "Океан", "Matrix": "Матрица",
-    "Breathing": "Дыхание", "Color Cycle": "Смена цветов", "Screen Ambilight": "Подсветка экрана",
-    "Screen Average": "Средний цвет экрана", "Screen Edge": "Цвета по краям экрана",
+    "Breathing": "Дыхание", "Color Cycle": "Смена цветов",
     "Neon Flow": "Неоновый поток", "Lava Lamp": "Лава-лампа", "Comet": "Комета",
     "Pulse Rings": "Пульсирующие кольца", "Dual Wave": "Двойная волна",
 }
 PRESET_LABELS = {
     "Midnight Aurora": "Полуночная аврора", "Cyber Ice": "Киберлёд", "Deep Ocean": "Глубокий океан",
     "Inferno": "Инферно", "Toxic Matrix": "Токсичная матрица", "Sunset Drive": "Закат",
-    "Scanner Red": "Красный сканер", "Twinkle Night": "Ночное мерцание", "Screen": "Экран",
+    "Scanner Red": "Красный сканер", "Twinkle Night": "Ночное мерцание",
     "Neon River": "Неоновая река", "Calm Lava": "Спокойная лава",
     "Blue Comet": "Синяя комета", "Soft Rings": "Мягкие кольца",
     "Crossing Waves": "Пересекающиеся волны",
@@ -476,6 +475,7 @@ class BladeController(QObject):
         if not isinstance(data,dict): return
         self.renderer.begin_transition(float(self.settings.get("transition_ms",650))/1000.0)
         effect=data.get("effect","Aurora")
+        if str(effect).startswith("Screen"): effect="Static"
         if effect in EFFECTS: self.renderer.set_effect(effect)
         palette=list(data.get("palette",self._palette))
         if not palette: palette=["#ffffff"]

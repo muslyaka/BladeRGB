@@ -6,7 +6,9 @@ import "../components"
 Flickable {
     id: root
     PaletteEditor { id: editor }
-    readonly property bool singleWave: controller.effectName === "Wave"
+    readonly property bool singleWave: controller.effectName === "Color Sweep"
+    readonly property bool flowWave: controller.effectName === "Wave"
+    readonly property bool anyWave: singleWave || flowWave
     // Updating the palette may rebuild its delegates during a drag.
     RGBWPicker {
         id: palettePicker
@@ -179,6 +181,7 @@ Flickable {
 
                     MetricSlider {
                         Layout.fillWidth: true
+                        visible: !root.flowWave
                         label: root.singleWave ? "Сжатие фронта" : "Масштаб"
                         from: 0.2
                         to: 4
@@ -338,9 +341,9 @@ Flickable {
 
                     MetricSlider {
                         Layout.fillWidth: true
-                        label: root.singleWave ? "Проход при скорости 1×" : "Длительность перехода"
+                        label: root.flowWave ? "Смена цвета на клавише при 1×" : root.singleWave ? "Проход при скорости 1×" : "Длительность перехода"
                         from: 0.1
-                        to: root.singleWave ? 8 : 5
+                        to: root.anyWave ? 8 : 5
                         stepSize: 0.05
                         decimals: 2
                         suffix: " с"
@@ -352,8 +355,8 @@ Flickable {
 
                     Text {
                         Layout.fillWidth: true
-                        text: root.singleWave
-                            ? "Проход " + ((controller.params.palette_transition || 0.6) / Math.max(0.05,controller.params.speed)).toFixed(2) +
+                        text: root.anyWave
+                            ? (root.flowWave ? "Переход " : "Проход ") + ((controller.params.palette_transition || 0.6) / Math.max(0.05,controller.params.speed)).toFixed(2) +
                               " с   ·   Пауза " + Number(controller.params.palette_delay || 0).toFixed(1) + " с"
                             : controller.params.palette_delay > 0
                             ? "Цикл: пауза → плавный переход → следующий цвет"
@@ -472,7 +475,7 @@ Flickable {
                             delegate: MetricSlider {
                                 required property var modelData
                                 Layout.fillWidth: true
-                                visible: modelData.key !== "wave_bounce"
+                                visible: modelData.key !== "wave_bounce" && modelData.key !== "wave_reverse"
                                 label: modelData.label
                                 from: modelData.min
                                 to: modelData.max
@@ -491,12 +494,49 @@ Flickable {
                     }
 
                     RowLayout {
-                        visible: root.singleWave
+                        visible: root.anyWave
                         Layout.fillWidth: true
-                        Text { Layout.fillWidth: true; text: "Менять направление после каждого прохода"; color: Theme.textSecondary; font.pixelSize: 11 }
+                        Text { Layout.fillWidth: true; text: root.flowWave ? "Обратное направление" : "Менять направление после каждого прохода"; color: Theme.textSecondary; font.pixelSize: 11 }
                         CalmSwitch {
-                            checked: controller.params.wave_bounce >= 0.5
-                            onToggled: controller.setParam("wave_bounce",checked ? 1 : 0)
+                            checked: (root.flowWave ? controller.params.wave_reverse : controller.params.wave_bounce) >= 0.5
+                            onToggled: controller.setParam(root.flowWave ? "wave_reverse" : "wave_bounce",checked ? 1 : 0)
+                        }
+                    }
+                    ColumnLayout {
+                        visible: root.flowWave
+                        Layout.fillWidth: true
+                        spacing: 12
+                        SectionLabel { text: "Движение палитры" }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Repeater {
+                                model: [
+                                    {name:"Одна волна", span:1, depth:0, time:0.6},
+                                    {name:"Течение", span:0.65, depth:0.2, time:1.1},
+                                    {name:"Гребень", span:1, depth:0.85, time:0.4}
+                                ]
+                                delegate: AppButton {
+                                    required property var modelData
+                                    text: modelData.name
+                                    compact: true
+                                    Layout.fillWidth: true
+                                    onClicked: {
+                                        controller.setParam("wave_span",modelData.span)
+                                        controller.setParam("wave_depth",modelData.depth)
+                                        controller.setParam("wave_smooth",0.85)
+                                        controller.setParam("speed",1)
+                                        controller.setParam("palette_delay",0)
+                                        controller.setParam("palette_transition",modelData.time)
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                            font.pixelSize: 11
+                            color: Theme.textMuted
+                            text: "Пауза удерживает цвет на каждой клавише по очереди. Для непрерывного перелива поставьте 0 с. Прежний синусоидальный рисунок доступен в режиме «Волна · классика»."
                         }
                     }
                     ColumnLayout {
@@ -504,7 +544,7 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: 10
                         Rectangle { Layout.fillWidth: true; height: 1; color: Theme.borderStrong }
-                        SectionLabel { text: "Характер волны" }
+                        SectionLabel { text: "Характер заливки" }
                         RowLayout {
                             Layout.fillWidth: true
                             Repeater {
@@ -535,7 +575,7 @@ Flickable {
                             color: Theme.textMuted
                             font.pixelSize: 11
                             wrapMode: Text.WordWrap
-                            text: "Пресеты меняют скорость, масштаб, паузу и форму волны. Палитра и угол сохраняются."
+                            text: "Пресеты меняют скорость, масштаб, паузу и форму заливки. Палитра и угол сохраняются."
                         }
                     }
                     Item { Layout.fillHeight: true }

@@ -35,6 +35,12 @@ EFFECT_PARAMETER_SCHEMA = {
         slider("plasma_warp", "Искажение", 0.0, 2.5, 0.05, 1.0),
     ],
     "Wave": [
+        slider("wave_span", "Циклов по ширине", 0.25, 3.0, 0.05, 1.0),
+        slider("wave_smooth", "Мягкость смешивания", 0, 1, 0.01, 0.85),
+        slider("wave_depth", "Глубина затемнения", 0, 1, 0.01, 0.0),
+        slider("wave_reverse", "Обратное направление", 0, 1, 1, 0, 0),
+    ],
+    "Color Sweep": [
         slider("wave_width", "Ширина фронта", 0.05, 1.5, 0.05, 0.45),
         slider("wave_softness", "Мягкость перехода", 0.0, 1.0, 0.01, 1.0),
         slider("wave_highlight", "Блик на гребне", 0.0, 1.0, 0.01, 0.0),
@@ -102,18 +108,6 @@ EFFECT_PARAMETER_SCHEMA = {
         slider("dual_mix", "Баланс волн", 0.0, 1.0, 0.01, 0.5),
         slider("wave_frequency", "Частота волн", 0.4, 6.0, 0.05, 2.0),
         slider("wave_sharpness", "Резкость фронта", 0.4, 6.0, 0.05, 1.0),
-    ],
-    "Screen Ambilight": [
-        slider("screen_saturation", "Насыщенность экрана", 0.0, 2.0, 0.05, 1.0),
-        slider("screen_gain", "Усиление цвета", 0.25, 2.0, 0.05, 1.0),
-    ],
-    "Screen Average": [
-        slider("screen_saturation", "Насыщенность экрана", 0.0, 2.0, 0.05, 1.0),
-        slider("screen_gain", "Усиление цвета", 0.25, 2.0, 0.05, 1.0),
-    ],
-    "Screen Edge": [
-        slider("screen_saturation", "Насыщенность экрана", 0.0, 2.0, 0.05, 1.0),
-        slider("screen_gain", "Усиление цвета", 0.25, 2.0, 0.05, 1.0),
     ],
 }
 

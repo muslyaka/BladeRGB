@@ -68,7 +68,10 @@ class ReactiveInput:
         self.lock = threading.RLock()
         self._thread = None
         self._stop = threading.Event()
-        self._states = {}
+        self._states = set()
+        self._ctrl_pending = False
+        self._altgr_ctrl = False
+        self._alt_just_down = False
         self._held = set()
         self._released = {}
 
@@ -108,6 +111,42 @@ class ReactiveInput:
                 self._held.remove(name)
                 self._released[name] = time.perf_counter()
 
+    def _poll_keys(self, down):
+        # AltGr can present as LCtrl + RAlt, even across two adjacent polls.
+        # Never retract a Ctrl which was already held before the pair.
+        ctrl = "LCTRL"
+        alt = "RALT"
+        prev = self._states
+        keys = set(down)
+        paired = alt in keys and (alt not in prev or self._alt_just_down)
+        self._alt_just_down = alt in keys and alt not in prev
+        if self._altgr_ctrl:
+            if ctrl not in keys:
+                self._altgr_ctrl = False
+            keys.discard(ctrl)
+        elif self._ctrl_pending:
+            self._ctrl_pending = False
+            if paired:
+                self._altgr_ctrl = ctrl in keys
+                keys.discard(ctrl)
+            elif ctrl not in keys:
+                # A short real tap ended during the one-poll grace period.
+                self.press(ctrl)
+                self.release(ctrl)
+        elif ctrl in keys and ctrl not in prev:
+            if paired:
+                self._altgr_ctrl = True
+                keys.remove(ctrl)
+            elif alt not in keys:
+                self._ctrl_pending = True
+                keys.remove(ctrl)
+
+        for name in prev - keys:
+            self.release(name)
+        for name in keys - prev:
+            self.press(name)
+        self._states = keys
+
     def _windows_loop(self):
         try:
             user32 = ctypes.windll.user32
@@ -119,15 +158,8 @@ class ReactiveInput:
             self.error = None
 
             while not self._stop.is_set():
-                for vk, key_name in VK_MAP.items():
-                    down = bool(get_async(vk) & 0x8000)
-                    old = self._states.get(vk, False)
-                    if down and not old:
-                        self.press(key_name)
-                    elif old and not down:
-                        self.release(key_name)
-                    self._states[vk] = down
-
+                self._poll_keys({name for vk, name in VK_MAP.items()
+                                 if get_async(vk) & 0x8000})
                 self._stop.wait(0.008)
 
         except Exception as e:
@@ -196,6 +228,7 @@ class ReactiveInput:
             self.listener = None
 
         self._states.clear()
+        self._ctrl_pending = self._altgr_ctrl = self._alt_just_down = False
         with self.lock:
             self.events.clear()
             self._held.clear()

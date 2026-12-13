@@ -11,7 +11,7 @@ a = Analysis(
         (str(project / "config"), "config"),
     ],
     hiddenimports=[
-        "hid","soundcard","mss","psutil",
+        "hid","soundcard","psutil",
         "PySide6.QtQuick","PySide6.QtQml",
         "PySide6.QtQuickControls2","PySide6.QtQuickDialogs2",
     ],

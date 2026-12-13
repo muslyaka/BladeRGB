@@ -1,5 +1,4 @@
 import math
-import time
 
 from blade.layout import NORMALIZED_CENTERS
 from .colors import hsv, palette_sample, multiply, clamp01, mix
@@ -12,17 +11,18 @@ class Effect:
     def render(self, t, palette, p):
         raise NotImplementedError
 
+    def frame(self, now, palette, params):
+        # Integrate playback rate instead of multiplying system uptime by a
+        # slider. A speed edit cannot teleport an existing pattern.
+        if getattr(self, "owns_palette_clock", False):
+            return self.render(now, palette, params)
+        previous = getattr(self, "_last_tick", now)
+        self._last_tick = now
+        self._motion = getattr(self, "_motion", 0.0) + max(0, now-previous) * params["speed"]
+        return self.render(self._motion, palette, dict(params, speed=1.0))
+
     def close(self):
         pass
-
-
-def _screen_tune(color, p):
-    r, g, b = (float(v) for v in color)
-    gain = max(0.0, float(p.get("screen_gain", 1.0)))
-    saturation = max(0.0, float(p.get("screen_saturation", 1.0)))
-    gray = (r + g + b) / 3.0
-    tuned = tuple((gray + (v - gray) * saturation) * gain for v in (r, g, b))
-    return tuple(max(0.0, min(255.0, v)) for v in tuned)
 
 
 class StaticEffect(Effect):
@@ -124,7 +124,57 @@ def projection(angle):
 
 
 class WaveEffect(Effect):
+    """A single travelling palette with a hold local to each LED."""
     name = "Wave"
+    owns_palette_clock = True
+
+    def __init__(self):
+        self.angle = None
+        self.last = None
+        self.phase = 0.0
+
+    def render(self, t, palette, p):
+        # Consecutive duplicates were previously used as padding.
+        stops = []
+        for color in palette:
+            if not stops or color != stops[-1]:
+                stops.append(color)
+        if len(stops)>1 and stops[0]==stops[-1]:
+            stops.pop()
+        if not stops:
+            stops = [(0,0,0)]
+        if len(stops)==1:
+            stops.append(multiply(stops[0], 0.08))
+
+        if p["angle"] != self.angle:
+            self.angle = p["angle"]
+            self.points = projection(self.angle)
+
+        hold = max(0.0, p.get("palette_delay",0.0))
+        fade = max(0.1, p.get("palette_transition",0.6)) / max(0.05,p["speed"])
+        interval = hold + fade
+        if self.last is not None:
+            self.phase = (self.phase + max(0,t-self.last)/interval) % len(stops)
+        self.last = t
+        # Exactly one cycle across the board at the default spread.
+        spread = p.get("wave_span",1.0)
+        direction = -1 if p.get("wave_reverse",0)>=0.5 else 1
+        softness = clamp01(p.get("wave_smooth",0.85))
+        contrast = clamp01(p.get("wave_depth",0.0))
+        out = {}
+        for key,x in self.points.items():
+            phase = self.phase - direction*x*spread*len(stops)
+            i = math.floor(phase)
+            u = clamp01(((phase-i)*interval-hold)/fade)
+            weight = u + softness*(u*u*(3-2*u)-u)
+            color = mix(stops[i%len(stops)], stops[(i+1)%len(stops)], weight)
+            envelope = 0.5 + 0.5*math.cos(math.tau*phase/len(stops))
+            out[key] = multiply(color, 1-contrast*(1-envelope))
+        return out
+
+
+class SweepEffect(Effect):
+    name = "Color Sweep"
     owns_palette_clock = True
 
     def __init__(self):
@@ -461,130 +511,6 @@ class DualWaveEffect(Effect):
         return out
 
 
-class _ScreenSampler:
-    def __init__(self):
-        self._mss = None
-        self._np = None
-        self._last = 0
-        self._grid = None
-        self.error = None
-
-    def capture(self, fps=15):
-        now = time.perf_counter()
-        if self._grid is not None and now - self._last < 1 / max(1, fps):
-            return self._grid
-
-        self._last = now
-        try:
-            if self._mss is None:
-                import mss
-                import numpy as np
-                self._mss = mss.mss()
-                self._np = np
-
-            mon = self._mss.monitors[1]
-            arr = self._np.asarray(self._mss.grab(mon), dtype=self._np.uint8)[..., :3]
-            h, w, _ = arr.shape
-            ys = self._np.linspace(0, h - 1, 12).astype(int)
-            xs = self._np.linspace(0, w - 1, 36).astype(int)
-            self._grid = arr[ys][:, xs][:, :, ::-1]
-            self.error = None
-        except Exception as e:
-            self.error = str(e)
-
-        return self._grid
-
-    def close(self):
-        if self._mss:
-            try:
-                self._mss.close()
-            except Exception:
-                pass
-        self._mss = None
-
-
-class ScreenAmbilightEffect(Effect):
-    name = "Screen Ambilight"
-
-    def __init__(self):
-        self.sampler = _ScreenSampler()
-        self.error = None
-
-    def render(self, t, palette, p):
-        grid = self.sampler.capture(15)
-        self.error = self.sampler.error
-        if grid is None:
-            return {k: (18, 18, 24) for k in NORMALIZED_CENTERS}
-
-        gy, gx, _ = grid.shape
-        out = {}
-        for k, (x, y) in NORMALIZED_CENTERS.items():
-            ix = max(0, min(gx - 1, int(x * (gx - 1))))
-            iy = max(0, min(gy - 1, int(y * (gy - 1))))
-            out[k] = _screen_tune(grid[iy, ix], p)
-        return out
-
-    def close(self):
-        self.sampler.close()
-
-
-class ScreenAverageEffect(Effect):
-    name = "Screen Average"
-
-    def __init__(self):
-        self.sampler = _ScreenSampler()
-        self.error = None
-
-    def render(self, t, palette, p):
-        grid = self.sampler.capture(15)
-        self.error = self.sampler.error
-        if grid is None:
-            c = (18, 18, 24)
-        else:
-            c = _screen_tune(grid.reshape(-1, 3).mean(axis=0), p)
-        return {k: c for k in NORMALIZED_CENTERS}
-
-    def close(self):
-        self.sampler.close()
-
-
-class ScreenEdgeEffect(Effect):
-    name = "Screen Edge"
-
-    def __init__(self):
-        self.sampler = _ScreenSampler()
-        self.error = None
-
-    def render(self, t, palette, p):
-        grid = self.sampler.capture(15)
-        self.error = self.sampler.error
-        if grid is None:
-            return {k: (18, 18, 24) for k in NORMALIZED_CENTERS}
-
-        gy, gx, _ = grid.shape
-        edge = max(1, min(4, int(round(p.get("scale", 1.0) * 2))))
-        left = grid[:, :edge].reshape(-1, 3).mean(axis=0)
-        right = grid[:, -edge:].reshape(-1, 3).mean(axis=0)
-        top = grid[:edge, :].reshape(-1, 3).mean(axis=0)
-        bottom = grid[-edge:, :].reshape(-1, 3).mean(axis=0)
-
-        out = {}
-        for k, (x, y) in NORMALIZED_CENTERS.items():
-            wx_l = max(0, 1 - x * 2)
-            wx_r = max(0, (x - 0.5) * 2)
-            wy_t = max(0, 1 - y * 2)
-            wy_b = max(0, (y - 0.5) * 2)
-            weights = [wx_l, wx_r, wy_t, wy_b]
-            colors = [left, right, top, bottom]
-            total = sum(weights) or 1.0
-            c = tuple(sum(colors[j][i] * weights[j] for j in range(4)) / total for i in range(3))
-            out[k] = _screen_tune(c, p)
-        return out
-
-    def close(self):
-        self.sampler.close()
-
-
 EFFECT_CLASSES = [
     StaticEffect,
     GradientEffect,
@@ -592,6 +518,7 @@ EFFECT_CLASSES = [
     AuroraEffect,
     PlasmaEffect,
     WaveEffect,
+    SweepEffect,
     SineWaveEffect,
     RadialEffect,
     ScannerEffect,
@@ -606,9 +533,6 @@ EFFECT_CLASSES = [
     CometEffect,
     PulseRingsEffect,
     DualWaveEffect,
-    ScreenAmbilightEffect,
-    ScreenAverageEffect,
-    ScreenEdgeEffect,
 ]
 
 EFFECTS = {cls.name: cls for cls in EFFECT_CLASSES}

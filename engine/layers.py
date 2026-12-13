@@ -48,6 +48,9 @@ class Layer:
         }
         clean = {k: v for k, v in dict(data).items() if k in known}
         obj = cls(**clean)
+        if obj.type == "Effect" and str(obj.source).startswith("Screen"):
+            obj.enabled = False
+            obj.source = "Static"
         obj.opacity = max(0.0, min(1.0, float(obj.opacity)))
         if obj.blend_mode not in BLEND_MODES:
             obj.blend_mode = "Normal"
