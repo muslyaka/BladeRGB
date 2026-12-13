@@ -114,8 +114,68 @@ class PlasmaEffect(Effect):
         return out
 
 
+def projection(angle):
+    """Normalize travel against actual key positions in any direction."""
+    a = math.radians(angle)
+    dx, dy = math.cos(a), math.sin(a)
+    points = {k: x*dx + y*dy for k,(x,y) in NORMALIZED_CENTERS.items()}
+    low, high = min(points.values()), max(points.values())
+    return {k: (q-low)/max(high-low, 1e-9) for k,q in points.items()}
+
+
 class WaveEffect(Effect):
     name = "Wave"
+    owns_palette_clock = True
+
+    def __init__(self):
+        self.signature = None
+        self.angle = None
+
+    def render(self, t, palette, p):
+        # Older presets padded the last swatch to eight entries.
+        colors = []
+        for c in palette:
+            if not colors or c != colors[-1]:
+                colors.append(c)
+        if len(colors)>1 and colors[0] == colors[-1]:
+            colors.pop()
+        if not colors:
+            colors = [(0,0,0)]
+        hold = max(0, p.get("palette_delay", 0))
+        travel = max(0.1, p.get("palette_transition", 0.6)) / max(0.05, p["speed"])
+        signature = (len(colors), hold, travel)
+        if signature != self.signature:
+            self.signature = signature
+            self.start = t
+        if self.angle != p["angle"]:
+            self.angle = p["angle"]
+            self.points = projection(self.angle)
+        segment = hold + travel
+        elapsed = max(0, t-self.start)
+        step = int(elapsed/segment)
+        phase = clamp01((elapsed-step*segment-hold)/travel)
+        prev = colors[step % len(colors)]
+        following = colors[(step+1) % len(colors)]
+        width = max(0.025, min(2, p.get("wave_width",0.45)/max(0.1,p["scale"])))
+        softness = clamp01(p.get("wave_softness",1))
+        shine = clamp01(p.get("wave_highlight",0))
+        reverse = p.get("wave_bounce",0) >= 0.5 and step % 2
+        out = {}
+        for key, position in self.points.items():
+            q = 1-position if reverse else position
+            u = clamp01((phase*(1+width)-q)/width)
+            blend = u + softness*(u*u*(3-2*u)-u)
+            crest = 4*blend*(1-blend)
+            if len(colors)==1:
+                color = multiply(prev, 0.15+0.85*crest)
+            else:
+                color = mix(prev, following, blend)
+            out[key] = mix(color, (255,255,255), shine*crest)
+        return out
+
+
+class SineWaveEffect(Effect):
+    name = "Sine Wave"
 
     def render(self, t, palette, p):
         a = math.radians(p["angle"])
@@ -153,8 +213,7 @@ class ScannerEffect(Effect):
     name = "Scanner"
 
     def render(self, t, palette, p):
-        a = math.radians(p["angle"])
-        dx, dy = math.cos(a), math.sin(a)
+        coords = projection(p["angle"])
         pos2 = (t * p["speed"] * 0.22) % 2.0
         pos = pos2 if pos2 <= 1 else 2 - pos2
         base = palette[0] if palette else (4, 4, 8)
@@ -163,10 +222,10 @@ class ScannerEffect(Effect):
         width = max(0.004, p.get("scanner_width", 0.035)) / max(0.3, p["scale"])
         power = clamp01(p.get("scanner_glow", 1.0))
         for k, (x, y) in NORMALIZED_CENTERS.items():
-            q = (x * dx + y * dy + 1) / 2
-            d = abs(q - pos)
+            d = abs(coords[k] - pos)
             glow = math.exp(-(d * d) / (2 * width * width)) * power
-            out[k] = mix(multiply(base, 0.12), head, glow)
+            halo = p.get("scanner_halo",0.16) * math.exp(-0.5*(d/(width*3))**2)
+            out[k] = mix(multiply(base, p.get("scanner_floor",0.12)), head, glow+(1-glow)*halo*power)
         return out
 
 
@@ -198,7 +257,7 @@ class FireEffect(Effect):
         tt = t * p["speed"]
         s = p["scale"] * max(0.1, p.get("fire_turbulence", 1.0))
         height = max(0.1, p.get("fire_height", 0.9))
-        pal = palette if len(palette) >= 2 else [(20, 0, 0), (255, 60, 0), (255, 220, 60)]
+        pal = palette if len(palette) >= 2 else ([(0,0,0), palette[0]] if palette else [(20, 0, 0), (255, 60, 0), (255, 220, 60)])
         out = {}
         for k, (x, y) in NORMALIZED_CENTERS.items():
             f = (
@@ -219,7 +278,7 @@ class OceanEffect(Effect):
         chop = max(0.1, p.get("ocean_chop", 1.0))
         depth = max(0.1, p.get("ocean_depth", 1.0))
         s = p["scale"] * chop
-        pal = palette if len(palette) >= 2 else [(0, 20, 70), (0, 120, 255), (60, 255, 230)]
+        pal = palette if len(palette) >= 2 else ([(0,0,0), palette[0]] if palette else [(0, 20, 70), (0, 120, 255), (60, 255, 230)])
         out = {}
         for k, (x, y) in NORMALIZED_CENTERS.items():
             w = (
@@ -335,17 +394,18 @@ class CometEffect(Effect):
     name = "Comet"
 
     def render(self, t, palette, p):
-        a = math.radians(p["angle"])
-        dx, dy = math.cos(a), math.sin(a)
         width = max(0.005, p.get("comet_width", 0.055))
         tail = max(0.01, p.get("comet_tail", 0.32))
-        pos = (t * p["speed"] * 0.22) % 1.6 - 0.3
+        lane = p.get("comet_lane",0.5)
+        coords = projection(p["angle"])
+        cross_coords = projection(p["angle"]+90)
+        pos = (t * p["speed"] * 0.22) % (1 + tail + 4*width) - 2*width
         head = palette[-1] if palette else (255, 255, 255)
         base = palette[0] if palette else (0, 0, 0)
         out = {}
         for k, (x, y) in NORMALIZED_CENTERS.items():
-            q = x * dx + y * dy
-            cross = -x * dy + y * dx
+            q = coords[k]
+            cross = cross_coords[k] + 0.5 - lane
             head_dist = math.hypot((q - pos), (cross - 0.5) * 0.6)
             core = math.exp(-(head_dist * head_dist) / (2 * width * width))
             behind = pos - q
@@ -532,6 +592,7 @@ EFFECT_CLASSES = [
     AuroraEffect,
     PlasmaEffect,
     WaveEffect,
+    SineWaveEffect,
     RadialEffect,
     ScannerEffect,
     TwinkleEffect,

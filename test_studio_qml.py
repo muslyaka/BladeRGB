@@ -73,9 +73,24 @@ ApplicationWindow {
     flags: Qt.Window | Qt.FramelessWindowHint | Qt.WindowSystemMenuHint | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint
     WindowBar { id: bar; host: win; width: parent.width; page: "animator" }
     readonly property color ink: bar.logoInk
+    PaletteEditor {
+        id: paletteTest
+        backend: QtObject {
+            property var palette: ["#ff0000","#0000ff"]
+            property var savedPalettes: ({})
+            function replacePalette(list) { palette=list }
+        }
+    }
     ShowStudio { id: studio; anchors.fill: parent; anchors.topMargin: 70 }
     WindowEdges { anchors.fill: parent; host: win }
     Component.onCompleted: Qt.callLater(function() {
+        paletteTest.begin()
+        paletteTest.generate(0)
+        if (paletteTest.colors.length!==8 || paletteTest.colors[0]!=="#ff0000") throw Error("gradient")
+        paletteTest.swap(1)
+        paletteTest.generate(1)
+        if (paletteTest.colors.length!==8) throw Error("spectrum")
+        paletteTest.close()
         studio.loadRow(0)
         studio.add(false)
         studio.pick("W")

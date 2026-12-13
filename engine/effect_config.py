@@ -1,4 +1,4 @@
-PALETTE_SIZE = 8
+PALETTE_SIZE = 16
 
 
 def slider(key, label, minimum, maximum, step, default, decimals=2, suffix=""):
@@ -35,6 +35,12 @@ EFFECT_PARAMETER_SCHEMA = {
         slider("plasma_warp", "Искажение", 0.0, 2.5, 0.05, 1.0),
     ],
     "Wave": [
+        slider("wave_width", "Ширина фронта", 0.05, 1.5, 0.05, 0.45),
+        slider("wave_softness", "Мягкость перехода", 0.0, 1.0, 0.01, 1.0),
+        slider("wave_highlight", "Блик на гребне", 0.0, 1.0, 0.01, 0.0),
+        slider("wave_bounce", "Обратный ход через раз", 0, 1, 1, 0, 0),
+    ],
+    "Sine Wave": [
         slider("wave_frequency", "Частота волн", 0.4, 6.0, 0.05, 2.0),
         slider("wave_sharpness", "Резкость фронта", 0.4, 6.0, 0.05, 1.0),
     ],
@@ -44,6 +50,8 @@ EFFECT_PARAMETER_SCHEMA = {
         slider("center_y", "Центр по вертикали", 0.0, 1.0, 0.01, 0.5),
     ],
     "Scanner": [
+        slider("scanner_floor", "Яркость фона", 0, 1, 0.01, 0.12),
+        slider("scanner_halo", "Ореол луча", 0, 1, 0.01, 0.16),
         slider("scanner_width", "Ширина луча", 0.01, 0.20, 0.005, 0.035, 3),
         slider("scanner_glow", "Свечение луча", 0.1, 1.0, 0.01, 1.0),
     ],
@@ -80,6 +88,7 @@ EFFECT_PARAMETER_SCHEMA = {
         slider("lava_contrast", "Контраст пузырей", 0.5, 4.0, 0.05, 1.8),
     ],
     "Comet": [
+        slider("comet_lane", "Положение траектории", 0, 1, 0.01, 0.5),
         slider("comet_width", "Размер ядра", 0.015, 0.18, 0.005, 0.055, 3),
         slider("comet_tail", "Длина хвоста", 0.05, 0.8, 0.01, 0.32),
     ],

@@ -33,6 +33,7 @@ CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 PROFILE_DIR.mkdir(parents=True, exist_ok=True)
 
 EFFECT_LABELS = {
+    "Sine Wave": "Волна · синус",
     "Static": "Статичный цвет", "Gradient": "Градиент", "Rainbow": "Радуга", "Aurora": "Аврора",
     "Plasma": "Плазма", "Wave": "Волна", "Radial": "Радиальная волна", "Scanner": "Сканер",
     "Twinkle": "Мерцание", "Fire": "Огонь", "Ocean": "Океан", "Matrix": "Матрица",
@@ -64,6 +65,7 @@ def _ui_items(values, labels):
 
 class BladeController(QObject):
     stateChanged = Signal()
+    savedPalettesChanged = Signal()
     frameChanged = Signal()
     profileListChanged = Signal()
     layersChanged = Signal()
@@ -93,6 +95,7 @@ class BladeController(QObject):
         self._auto_profile_active = ""
         self._manual_state_before_auto = None
         self._palette = list(PALETTE_PRESETS["Northern"]["colors"])
+        self.renderer.set_palette([hex_to_rgb(c) for c in self._palette])
         self.renderer.transition_duration = float(self.settings.get("transition_ms", 650)) / 1000.0
         self.hotkeyAction.connect(self.handleHotkey)
         self.hotkeyReceived.connect(self.handleHotkey)
@@ -302,24 +305,59 @@ class BladeController(QObject):
         if name in EFFECTS: self.renderer.set_effect(name); self.stateChanged.emit()
     @Slot(str, float)
     def setParam(self, name, value): self.renderer.set_param(name, value); self.stateChanged.emit()
+    @Property("QVariantMap", notify=savedPalettesChanged)
+    def savedPalettes(self):
+        return dict(self.settings.get("saved_palettes", {}))
+
+    @Slot(str, "QVariantList", result=bool)
+    def savePalette(self, name, colors):
+        name = name.strip()
+        if not name or not 1 <= len(colors) <= PALETTE_SIZE:
+            return False
+        try:
+            stored = self.savedPalettes
+            stored[name] = [rgb_to_hex(hex_to_rgb(c)) for c in colors]
+            self.settings.set("saved_palettes", stored)
+            self.savedPalettesChanged.emit()
+            return True
+        except (ValueError, OSError) as exc:
+            self.toast.emit("Палитра", str(exc))
+            return False
+
+    @Slot(str)
+    def removePalette(self, name):
+        stored = self.savedPalettes
+        if name in stored:
+            del stored[name]
+            self.settings.set("saved_palettes", stored)
+            self.savedPalettesChanged.emit()
+
+    @Slot("QVariantList")
+    def replacePalette(self, colors):
+        if not 1 <= len(colors) <= PALETTE_SIZE:
+            return
+        try:
+            rgb = [hex_to_rgb(x) for x in colors]
+        except ValueError:
+            return
+        self._palette = [rgb_to_hex(c) for c in rgb]
+        self.renderer.set_palette(rgb)
+        self.stateChanged.emit()
+
     @Slot(int, str)
     def setPaletteColor(self, index, value):
-        if index < 0: return
-        while len(self._palette) <= index: self._palette.append("#ffffff")
-        try:
-            self._palette[index]=rgb_to_hex(hex_to_rgb(value)); self.renderer.set_palette([hex_to_rgb(x) for x in self._palette]); self.stateChanged.emit()
-        except Exception: pass
+        if 0 <= index < len(self._palette):
+            colors = self._palette.copy()
+            colors[index] = value
+            self.replacePalette(colors)
+
     @Slot(str)
     def applyPalettePreset(self, name):
         data = PALETTE_PRESETS.get(str(name))
         if not data: return
-        colors = list(data.get("colors", []))[:PALETTE_SIZE]
-        while len(colors) < PALETTE_SIZE:
-            colors.append(colors[-1] if colors else "#ffffff")
-        self._palette = [rgb_to_hex(hex_to_rgb(x)) for x in colors]
-        self.renderer.set_palette([hex_to_rgb(x) for x in self._palette])
-        self.stateChanged.emit()
+        self.replacePalette(data["colors"])
         self.toast.emit("Палитра применена", data.get("label", str(name)))
+
     @Slot()
     def resetEffectParameters(self):
         for item in EFFECT_PARAMETER_SCHEMA.get(self.renderer.effect_name, []):
@@ -334,7 +372,7 @@ class BladeController(QObject):
         self.renderer.begin_transition(); effect=data.get("effect", "Aurora")
         if effect in EFFECTS: self.renderer.set_effect(effect)
         palette=list(data.get("palette", self._palette))
-        while len(palette)<PALETTE_SIZE: palette.append(palette[-1] if palette else "#ffffff")
+        if not palette: palette=["#ffffff"]
         self._palette=palette[:PALETTE_SIZE]; self.renderer.set_palette([hex_to_rgb(x) for x in self._palette])
         for key,value in data.get("params",{}).items(): self.renderer.set_param(key,value)
         self.stateChanged.emit(); self.toast.emit("Сцена применена", PRESET_LABELS.get(name,name))
@@ -440,7 +478,7 @@ class BladeController(QObject):
         effect=data.get("effect","Aurora")
         if effect in EFFECTS: self.renderer.set_effect(effect)
         palette=list(data.get("palette",self._palette))
-        while len(palette)<PALETTE_SIZE: palette.append(palette[-1] if palette else "#ffffff")
+        if not palette: palette=["#ffffff"]
         self._palette=[rgb_to_hex(hex_to_rgb(x)) for x in palette[:PALETTE_SIZE]]; self.renderer.set_palette([hex_to_rgb(x) for x in self._palette])
         for key,value in data.get("params",{}).items(): self.renderer.set_param(key,value)
         reactive=data.get("reactive",{}); self.renderer.reactive_enabled=bool(reactive.get("enabled",True)); self.renderer.reactive_mode=reactive.get("mode","Ripple")

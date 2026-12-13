@@ -5,6 +5,8 @@ import "../components"
 
 Flickable {
     id: root
+    PaletteEditor { id: editor }
+    readonly property bool singleWave: controller.effectName === "Wave"
     // Updating the palette may rebuild its delegates during a drag.
     RGBWPicker {
         id: palettePicker
@@ -232,9 +234,10 @@ Flickable {
 
             Panel {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 475
+                Layout.preferredHeight: Math.max(520, paletteControls.implicitHeight+36)
 
                 ColumnLayout {
+                    id: paletteControls
                     anchors.fill: parent
                     anchors.margins: 18
                     spacing: 11
@@ -274,15 +277,11 @@ Flickable {
                     RowLayout {
                         Layout.fillWidth: true
 
-                        SectionLabel { text: "Палитра · 8 цветов" }
+                        SectionLabel { text: "Палитра · " + controller.palette.length }
 
                         Item { Layout.fillWidth: true }
 
-                        Text {
-                            text: "изменения применяются сразу"
-                            color: Theme.textSubtle
-                            font.pixelSize: 8
-                        }
+                        AppButton { compact: true; text: "Редактор палитры"; onClicked: editor.begin() }
                     }
 
                     RowLayout {
@@ -297,7 +296,7 @@ Flickable {
                                 required property int index
 
                                 Layout.fillWidth: true
-                                Layout.minimumWidth: 34
+                                Layout.minimumWidth: 14
                                 height: 42
                                 radius: 10
                                 color: modelData
@@ -339,9 +338,9 @@ Flickable {
 
                     MetricSlider {
                         Layout.fillWidth: true
-                        label: "Длительность перехода"
+                        label: root.singleWave ? "Проход при скорости 1×" : "Длительность перехода"
                         from: 0.1
-                        to: 3
+                        to: root.singleWave ? 8 : 5
                         stepSize: 0.05
                         decimals: 2
                         suffix: " с"
@@ -353,7 +352,10 @@ Flickable {
 
                     Text {
                         Layout.fillWidth: true
-                        text: controller.params.palette_delay > 0
+                        text: root.singleWave
+                            ? "Проход " + ((controller.params.palette_transition || 0.6) / Math.max(0.05,controller.params.speed)).toFixed(2) +
+                              " с   ·   Пауза " + Number(controller.params.palette_delay || 0).toFixed(1) + " с"
+                            : controller.params.palette_delay > 0
                             ? "Цикл: пауза → плавный переход → следующий цвет"
                             : "0 с — дополнительная задержка палитры отключена"
                         color: Theme.textSubtle
@@ -417,7 +419,7 @@ Flickable {
 
             Panel {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 475
+                Layout.preferredHeight: Math.max(520, fineGrid.implicitHeight+116)
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -459,7 +461,7 @@ Flickable {
                     GridLayout {
                         id: fineGrid
                         Layout.fillWidth: true
-                        columns: width >= 590 ? 2 : 1
+                        columns: width >= 490 ? 2 : 1
                         columnSpacing: 22
                         rowSpacing: 8
                         visible: controller.effectParameterItems.length > 0

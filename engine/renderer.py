@@ -245,13 +245,14 @@ class Renderer:
             obj=self._effect_for_layer(layer)
             if obj is None: return (None,keys)
             palette=[hex_to_rgb(x) for x in layer.palette] if layer.palette else [(255,255,255)]
-            palette=self._palette_with_delay(
-                palette,
-                now,
-                p.get('palette_delay', 0.0),
-                p.get('palette_transition', 0.6),
-                key=f'layer:{layer.id}',
-            )
+            if not getattr(obj, "owns_palette_clock", False):
+                palette=self._palette_with_delay(
+                    palette,
+                    now,
+                    p.get('palette_delay', 0.0),
+                    p.get('palette_transition', 0.6),
+                    key=f'layer:{layer.id}',
+                )
             return (obj.render(now,palette,p),keys)
         if layer.type=='Static':
             c=tuple(layer.color); return ({k:c for k in KEY_OFFSETS},keys)
@@ -285,13 +286,14 @@ class Renderer:
         anim=self.animator.sample(start)
         if anim is not None:
             p['speed']=anim['speed']; p['scale']=anim['scale']; p['brightness']=anim['brightness']; p['angle']=anim['angle']; palette=list(anim['palette'])
-        palette=self._palette_with_delay(
-            palette,
-            start,
-            p.get('palette_delay', 0.0),
-            p.get('palette_transition', 0.6),
-            key='main',
-        )
+        if not getattr(effect, "owns_palette_clock", False):
+            palette=self._palette_with_delay(
+                palette,
+                start,
+                p.get('palette_delay', 0.0),
+                p.get('palette_transition', 0.6),
+                key='main',
+            )
         if desktop and start-self._last_audio_sync>1.0:
             need_audio=audio_enabled or any((x.enabled and x.type=='Audio' for x in layers)); self.audio.start() if need_audio else self.audio.stop(); self._last_audio_sync=start
         audio_levels=self.audio.levels(); colors=effect.render(start,palette,p)
